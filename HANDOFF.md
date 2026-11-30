@@ -14,7 +14,7 @@ Rules that never change are in `CLAUDE.md` (no Supabase / Cloud Run, no password
 7. Never ask the owner to paste secrets in chat; secrets live only in GitHub repo secrets.
 
 ## Update numbers and sessions (read before you start)
-- **Latest update: UPDATE_84** (Claude — accuracy pass on the Gemini image + video removers, on top of UPDATE_83). The next session uses **UPDATE_85**, then 86 … Never reuse a number.
+- **Latest update: UPDATE_85** (Claude — video quality/resolution pass, on top of UPDATE_84). The next session uses **UPDATE_86**, then 87 … Never reuse a number.
 - **AI Handover Notice (Google AI Studio ⇄ Claude AI):**
   - **UPDATE_01 to UPDATE_77** were executed by Claude AI.
   - **UPDATE_78** was executed by Google AI Studio (Gemini Engine) on 1 Nov 2026 per user's direct instruction to align pages with real Google Search Console impressions and establish permanent Page 1 ranking.
@@ -461,6 +461,12 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 
 ## UPDATE_77 — clean printed PDFs (24 Oct)
 - Resume Builder "⬇ PDF" (window.print) printed the site footer (support e-mail, Contact · Privacy …). Print CSS now hides everything outside `.app` in Resume_build.html, and `.site-trust` is hidden in print on tn-rent-agreement, tn-sale-deed and health-check too. Checked by printing the sample resume to PDF in headless Chromium: no site text left. Resume PDFs never carried a watermark.
+
+## UPDATE_85 — Video quality / resolution (Claude)
+- Resolution: audited every path of `videowmremove` — nothing scales the picture except the "Crop out" method (and it has "Zoom back to the original frame size"); the clean-plate method refuses clips whose size × length is too big instead of downscaling; the Gemini ✦ method only touches a small box. Output was verified 1280×720 → 1280×720, same fps, colour tags (smpte170m/bt709, tv range) carried over by ffmpeg by themselves — do NOT add explicit -colorspace flags.
+- Real problem found: every encode used `-preset ultrafast`, which is very inefficient. Measured on a real 720p clip through the real tool (mean pixel error vs the source / file size): old Balanced (ultrafast crf22) 2.25 / 2.53 MB → new Balanced (veryfast crf18) **1.46 / 1.82 MB** (better AND smaller); new Best (veryfast crf15) 1.24 / 2.55 MB; Small (ultrafast crf24) 2.59 / 2.07 MB. On the 10 s source clip natively: ultrafast crf14 = 19 MB at SSIM 0.992, veryfast crf18 = 6.5 MB at SSIM 0.992.
+- The Quality `<select>` values are now "preset:crf" (`veryfast:15`, `veryfast:18` default, `ultrafast:24`); `readOpts` returns `o.preset` and `o.crf`; the 3 encode sites (main run, plate, Gemini ✦) use `-preset o.preset -crf o.crf`. Cost: veryfast encodes ≈2.4× slower than ultrafast (full Gemini ✦ run on 72 frames: 110 s → 138 s in the 1-core sandbox).
+- Known limits: sources with 10-bit / HDR are converted to 8-bit yuv420p (not checked here); VFR sources become constant-frame-rate in the Gemini ✦ method.
 
 ## UPDATE_84 — Accuracy pass: Gemini image + Veo video (Claude)
 - IMAGE (`category-imgx.js`, worker now `gwmWorkerMain` shipped with `Function.toString`): the 5 real Gemini samples of the open-source repo come with their true originals, which exposed a real failure — real image 4 (1728×2464) has a 96 px star 64 px from the edges but the engine chose a 48 px star elsewhere and left the mark almost untouched (error vs truth barely changed, max pixel error 121). Fix = a geometry double-check: template-match (brightness + edge correlation) the standard Gemini geometries; if one clearly matches (spatial ≥ 0.28 AND gradient ≥ 0.12 — the 5 real marks scored 0.30–0.87 / 0.125–0.89, clean originals ≤ 0.27 / ≤ 0.12) and the engine disagrees, remove it with plain reverse alpha blending (strength searched 0.8–1.2) and keep it only if it leaves clearly less star outline than the engine's own output. Result on the 5 real images: mean error vs the true originals 0.006–0.008 grey levels over the whole picture (image 4: 0.019 → 0.006, worst pixel 121 → 18). The 5 true originals (no mark) and the synthetic clean images are still left untouched.

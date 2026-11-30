@@ -11618,9 +11618,9 @@ TOOL_IMPL.videowmremove = {
           <div class="field">
             <label>Quality</label>
             <select id="wmrQuality">
-              <option value="18">High (bigger file, slower)</option>
-              <option value="22" selected>Balanced</option>
-              <option value="26">Small file (faster)</option>
+              <option value="veryfast:15">Best quality — same resolution, bigger file, slower</option>
+              <option value="veryfast:18" selected>Balanced — recommended (same resolution, high quality)</option>
+              <option value="ultrafast:24">Small file — fastest, lower quality</option>
             </select>
           </div>
           <div class="field" id="wmrZoomWrap" style="display:none;">
@@ -11804,7 +11804,7 @@ TOOL_IMPL.videowmremove = {
       return {
         method: body.querySelector('#wmrMethod').value,
         margin: Math.min(40, Math.max(0, parseInt(body.querySelector('#wmrMargin').value, 10) || 0)),
-        crf: body.querySelector('#wmrQuality').value,
+        crf: body.querySelector('#wmrQuality').value.split(':')[1], preset: body.querySelector('#wmrQuality').value.split(':')[0],
         zoomBack: body.querySelector('#wmrZoom').checked,
         tone: body.querySelector('#wmrTone').value,
         thick: parseInt(body.querySelector('#wmrThick').value, 10) || 4
@@ -11888,7 +11888,7 @@ TOOL_IMPL.videowmremove = {
           return;
         }
         const fc = `[0:v]format=gbrp[v0];[1:v]fps=${F},format=gbrp[p0];${plateMask('v0','p0','mo')};[mo]scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
-        const base = ['-y','-i', inputName, '-i', cur, '-filter_complex', fc, '-map','[vout]','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf', o.crf, '-pix_fmt','yuv420p'];
+        const base = ['-y','-i', inputName, '-i', cur, '-filter_complex', fc, '-map','[vout]','-map','0:a?','-c:v','libx264','-preset', o.preset, '-crf', o.crf, '-pix_fmt','yuv420p'];
         try{
           await run([...base, '-c:a','copy','-movflags','+faststart','wm_out.mp4'], 30, 96, 'Step 4/4 · removing watermark…');
         }catch(e){
@@ -12061,7 +12061,7 @@ TOOL_IMPL.videowmremove = {
         prog.set(88, 'Step 4/4 · writing the video…');
         await ffmpeg.writeFile('gm_box.raw', boxes);
         const fc = `[0:v]fps=${F},format=yuv420p[b];[1:v]scale=in_range=pc:out_range=${info.range}:out_color_matrix=${info.mat},format=yuv420p[p];[b][p]overlay=${bx}:${by}:eof_action=pass:repeatlast=0,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
-        const base = ['-y', '-i', inputName, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', bw + 'x' + bh, '-framerate', String(F), '-i', 'gm_box.raw', '-filter_complex', fc, '-map', '[vout]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', o.crf, '-pix_fmt', 'yuv420p'];
+        const base = ['-y', '-i', inputName, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', bw + 'x' + bh, '-framerate', String(F), '-i', 'gm_box.raw', '-filter_complex', fc, '-map', '[vout]', '-map', '0:a?', '-c:v', 'libx264', '-preset', o.preset, '-crf', o.crf, '-pix_fmt', 'yuv420p'];
         try{ await run([...base, '-c:a', 'copy', '-movflags', '+faststart', 'wm_out.mp4'], 'Step 4/4 · writing the video…', 90); }
         catch(e){ await rm('wm_out.mp4'); await run([...base, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'wm_out.mp4'], 'Step 4/4 · writing the video…', 90); }
         prog.set(97, 'Preparing file…');
@@ -12128,7 +12128,7 @@ TOOL_IMPL.videowmremove = {
         progHandler = ({progress})=>{ const p = Math.min(1, Math.max(0, progress || 0)); prog.set(12 + p*78, 'Removing watermark… ' + Math.round(p*100) + '%'); };
         ffmpeg.on('progress', progHandler);
         prog.set(12, 'Removing watermark…');
-        const baseArgs = ['-y','-i', inputName, ...graphArgs(graph, true), '-c:v','libx264','-preset','ultrafast','-crf', o.crf, '-pix_fmt','yuv420p'];
+        const baseArgs = ['-y','-i', inputName, ...graphArgs(graph, true), '-c:v','libx264','-preset', o.preset, '-crf', o.crf, '-pix_fmt','yuv420p'];
         try{ await ffmpeg.deleteFile('wm_out.mp4'); }catch(e){}
         let code = await ffmpeg.exec([...baseArgs, '-c:a','copy','-movflags','+faststart','wm_out.mp4']);
         if(code !== 0){ // audio codec not allowed inside .mp4 — re-encode just the audio
