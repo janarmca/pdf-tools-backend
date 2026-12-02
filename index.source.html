@@ -11344,10 +11344,63 @@ TOOL_IMPL.videowmremove = {
       if(near >= 0) r.kf[near] = kfObj; else { r.kf.push(kfObj); r.kf.sort((a, c)=>a.t - c.t); }
     }
 
+    // ---------- automatic tracking of a moving watermark ----------
+    // Follows the mark by matching its EDGE pattern (gradient magnitude — stays stable when the background changes under a see-through logo) from frame to frame,
+    // on small copies (≤480 px wide) of frames sampled from a hidden copy of the video. A mark that hops to another corner (TikTok / Sora style) is found again by a
+    // whole-frame search and recorded as a hop. The result is a short list of ◆ keyframes that the existing tracked-box machinery already turns into time slices.
+    async function autoTrack(r, onProgress){
+      if(!vw || !vh || !dur || !videoUrl) throw new Error('Wait until the video has loaded, then try again.');
+      const t0 = curT(), W = Math.min(vw, 480), sc = W / vw, H = Math.max(2, Math.round(vh * sc));
+      const bw = Math.max(8, Math.round(r.w * vw * sc)), bh = Math.max(8, Math.round(r.h * vh * sc));
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = videoUrl;
+      await new Promise((res, rej)=>{ v.onloadeddata = res; v.onerror = ()=>rej(new Error('Could not read the video for tracking.')); setTimeout(()=>rej(new Error('The video took too long to load for tracking.')), 20000); });
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently:true });
+      const seek = t=>new Promise(res=>{ let d = false; const f = ()=>{ if(d) return; d = true; v.removeEventListener('seeked', f); res(); }; v.addEventListener('seeked', f); v.currentTime = Math.min(Math.max(0, t), Math.max(0, dur - 0.05)); setTimeout(f, 3000); });
+      const grab = async t=>{ await seek(t); g.drawImage(v, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, gm = new Float32Array(W * H), gr = new Float32Array(W * H);
+        for(let i = 0; i < W * H; i++) gr[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+        for(let y = 1; y < H - 1; y++) for(let x = 1; x < W - 1; x++){ const i = y * W + x; gm[i] = Math.hypot(gr[i + 1] - gr[i - 1], gr[i + W] - gr[i - W]); }
+        return gm; };
+      // template = the edge map inside the box at the moment the user placed it
+      const f0 = await grab(t0); let tx = Math.round(r.x * vw * sc), ty = Math.round(r.y * vh * sc); tx = Math.min(W - bw, Math.max(0, tx)); ty = Math.min(H - bh, Math.max(0, ty));
+      const T = new Float32Array(bw * bh); let tm = 0; for(let y = 0; y < bh; y++) for(let x = 0; x < bw; x++){ const q = f0[(ty + y) * W + tx + x]; T[y * bw + x] = q; tm += q; } tm /= bw * bh;
+      let tn = 0; for(let i = 0; i < T.length; i++){ T[i] -= tm; tn += T[i] * T[i]; } tn = Math.sqrt(tn);
+      if(tn < 1e-3) throw new Error('The box has almost no detail to follow (a flat colour). Draw it a little larger, around the logo’s letters or edges.');
+      const ncc = (F, x, y)=>{ let m = 0; for(let j = 0; j < bh; j++){ const o = (y + j) * W + x; for(let i = 0; i < bw; i++) m += F[o + i]; } m /= bw * bh; let s = 0, n = 0;
+        for(let j = 0; j < bh; j++){ const o = (y + j) * W + x, to = j * bw; for(let i = 0; i < bw; i++){ const a = F[o + i] - m; s += a * T[to + i]; n += a * a; } } return n < 1e-6 ? -1 : s / (Math.sqrt(n) * tn); };
+      const best = (F, cx, cy, rad, stride)=>{ let b = -2, bx = cx, by = cy;
+        for(let y = Math.max(0, cy - rad); y <= Math.min(H - bh, cy + rad); y += stride) for(let x = Math.max(0, cx - rad); x <= Math.min(W - bw, cx + rad); x += stride){ const c = ncc(F, x, y); if(c > b){ b = c; bx = x; by = y; } }
+        return { x:bx, y:by, c:b }; };
+      const step = Math.max(0.2, dur / 360); const times = [];
+      for(let t = t0; t <= dur; t += step) times.push(t); const fwd = times.length;
+      for(let t = t0 - step; t >= 0; t -= step) times.push(t);
+      const pts = []; let done = 0;
+      const run = async (list)=>{ let px = tx, py = ty, lost = 0;
+        for(const t of list){
+          const F = await grab(t); let m = best(F, px, py, Math.max(10, Math.round(Math.max(bw, bh) * 0.6)), 1);
+          if(m.c < 0.45){ const gM = best(F, 0, 0, Math.max(W, H), 2); if(gM.c > m.c + 0.05 && gM.c >= 0.5){ m = best(F, gM.x, gM.y, 3, 1); } }
+          if(m.c >= 0.4){ px = m.x; py = m.y; lost = 0; pts.push({ t, x:px, y:py, ok:true }); } else { lost++; pts.push({ t, x:px, y:py, ok:false }); }
+          done++; if(onProgress) onProgress(done / times.length);
+        } };
+      await run(times.slice(0, fwd)); await run(times.slice(fwd));
+      pts.sort((a, b)=>a.t - b.t);
+      if(pts.filter(p=>p.ok).length < Math.max(3, pts.length * 0.3)) throw new Error('Could not follow this watermark reliably. Try a box that fits the logo tightly, or set the ◆ keyframes by hand.');
+      // fill the few frames where it was lost with the neighbour's position, then split at hops and simplify each smooth stretch
+      const hop = Math.max(bw, bh) * 1.2, runs = []; let cur = [pts[0]];
+      for(let i = 1; i < pts.length; i++){ if(Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > hop){ runs.push(cur); cur = []; } cur.push(pts[i]); } runs.push(cur);
+      const simplify = (a)=>{ if(a.length <= 2) return a; const keep = new Array(a.length).fill(false); keep[0] = keep[a.length - 1] = true;
+        const rec = (i, j)=>{ let md = 0, mi = -1; for(let k = i + 1; k < j; k++){ const f = (a[k].t - a[i].t) / ((a[j].t - a[i].t) || 1), ex = a[i].x + (a[j].x - a[i].x) * f, ey = a[i].y + (a[j].y - a[i].y) * f, d = Math.hypot(a[k].x - ex, a[k].y - ey); if(d > md){ md = d; mi = k; } }
+          if(md > 1.5 && mi > 0){ keep[mi] = true; rec(i, mi); rec(mi, j); } };
+        rec(0, a.length - 1); return a.filter((_, i)=>keep[i]); };
+      const kf = []; runs.forEach(a=>simplify(a).forEach(p=>kf.push({ t:p.t, x:p.x / W, y:p.y / H, w:r.w, h:r.h })));
+      kf.sort((a, b)=>a.t - b.t);
+      // a hop = two keyframes very close in time at different places (the slices code turns that into "old box, then new box")
+      const out = []; for(let i = 0; i < kf.length; i++){ out.push(kf[i]); }
+      return { kf: out, hops: runs.length - 1, lost: pts.filter(p=>!p.ok).length, total: pts.length };
+    }
+
     async function freeInput(){
       if(!inputWrittenFor) return;
-      inputWrittenFor = null;
-      try{ const { ffmpeg } = await ensureFFmpeg(); await ffmpeg.deleteFile(inputName); }catch(e){}
+      try{ const { ffmpeg } = await ensureFFmpeg(); await dropInput(ffmpeg); }catch(e){ inputWrittenFor = null; inputMounted = false; }
     }
 
     function paint(){
@@ -11399,7 +11452,7 @@ TOOL_IMPL.videowmremove = {
       seek.addEventListener('input', ()=>{ seeking = true; if(dur){ video.currentTime = seek.value/1000*dur; } });
       seek.addEventListener('change', ()=>{ seeking = false; });
       video.addEventListener('loadedmetadata', ()=>{
-        vw = video.videoWidth; vh = video.videoHeight; dur = video.duration || 0;
+        vw = video.videoWidth; vh = video.videoHeight; dur = video.duration || 0; try{ lenHint(); }catch(e){}
         if(vh > vw){ stage.style.maxWidth = '340px'; } // tall phone videos: keep the box a sensible size
         tm.textContent = fmtTime(0) + ' / ' + fmtTime(dur);
       });
@@ -11516,7 +11569,8 @@ TOOL_IMPL.videowmremove = {
               <b style="background:#FF3B30; color:#fff; border-radius:6px; padding:2px 7px;">${i+1}</b>
               ${timeRow}
               <button type="button" data-del="${i}" class="btn secondary" style="margin-left:auto; padding:4px 10px;">✕</button>
-              <div style="flex-basis:100%;"><label style="font-weight:700; cursor:pointer;"><input type="checkbox" data-tr="${i}" ${r.track?'checked':''}> 🎯 Track a moving / changing watermark (keyframes)</label></div>
+              <div style="flex-basis:100%; display:flex; flex-wrap:wrap; gap:8px; align-items:center;"><label style="font-weight:700; cursor:pointer;"><input type="checkbox" data-tr="${i}" ${r.track?'checked':''}> 🎯 Track a moving / changing watermark (keyframes)</label>
+                <button type="button" data-at="${i}" class="btn secondary" style="padding:4px 10px; font-size:11.5px;">🤖 Auto-track — follow it for me</button></div>
               ${chips}
             </div>`);
           listWrap.appendChild(row);
@@ -11538,7 +11592,15 @@ TOOL_IMPL.videowmremove = {
       });
       listWrap.addEventListener('click', (e)=>{
         const d = e.target.closest('[data-del]'), fn = e.target.closest('[data-fn]'), tn = e.target.closest('[data-tn]');
-        const kd = e.target.closest('[data-kd]'), kj = e.target.closest('[data-kj]');
+        const kd = e.target.closest('[data-kd]'), kj = e.target.closest('[data-kj]'), at = e.target.closest('[data-at]');
+        if(at){ const i = Number(at.getAttribute('data-at')), r = regions[i]; if(busy) return; video.pause();
+          // box must sit on the watermark at the CURRENT moment of the video
+          const keep = at.textContent; at.disabled = true; setBusy(true);
+          autoTrack(r.track && r.kf.length ? { ...boxAt(r, curT()) } : r, p=>{ at.textContent = '🤖 Tracking… ' + Math.round(p * 100) + '%'; })
+            .then(res=>{ r.track = true; r.kf = res.kf; r.from = ''; r.to = ''; showToastSafe('✅ Followed the watermark (' + res.kf.length + ' keyframes' + (res.hops ? ', ' + res.hops + ' hop' + (res.hops > 1 ? 's' : '') + ' to another place' : '') + (res.lost ? ', ' + res.lost + ' of ' + res.total + ' samples unclear' : '') + '). Check it with Preview this frame at a few moments.'); })
+            .catch(err=>{ showToastSafe(err.message || 'Tracking failed.'); })
+            .finally(()=>{ setBusy(false); at.disabled = false; at.textContent = keep; renderRegions(); });
+          return; }
         if(kd){ const [i, j] = kd.getAttribute('data-kd').split(':').map(Number); regions[i].kf.splice(j, 1); if(!regions[i].kf.length){ regions[i].track = false; } renderRegions(); }
         else if(kj){ const [i, j] = kj.getAttribute('data-kj').split(':').map(Number); video.pause(); video.currentTime = regions[i].kf[j].t; }
         else if(d){ regions.splice(Number(d.getAttribute('data-del')), 1); renderRegions(); }
@@ -11588,7 +11650,7 @@ TOOL_IMPL.videowmremove = {
             <label>How to remove it</label>
             <select id="wmrMethod">
               <option value="gemini">✦ Gemini / Veo watermark — exact removal, frame by frame (best quality for Gemini videos)</option>
-              <option value="delogo">✨ Smart fill — best for logos & text (recommended)</option>
+              <option value="delogo" selected>✨ Smart fill — best for logos & text (recommended)</option>
               <option value="plate">🧩 Clean-background match — best for running / moving text when the background stays still (slow, maximum result)</option>
               <option value="eraser">🔤 See-through text eraser — light/dark text on drawings & photos</option>
               <option value="blur">🌫️ Blur the area</option>
@@ -11623,6 +11685,7 @@ TOOL_IMPL.videowmremove = {
               <option value="ultrafast:24">Small file — fastest, lower quality</option>
             </select>
           </div>
+          <div class="note wmr-len" style="display:none; margin:2px 0 6px; grid-column:1 / -1;"></div>
           <div class="field" id="wmrZoomWrap" style="display:none;">
             <label><input type="checkbox" id="wmrZoom" checked> Zoom back to the original frame size</label>
           </div>
@@ -11634,7 +11697,28 @@ TOOL_IMPL.videowmremove = {
         opts.querySelectorAll('.wmr-eraser-opt').forEach(f=>{ f.style.display = methodSel.value === 'eraser' ? '' : 'none'; });
         opts.querySelectorAll('.wmr-plate-opt').forEach(f=>{ f.style.display = methodSel.value === 'plate' ? '' : 'none'; });
         opts.querySelectorAll('.wmr-gemini-opt').forEach(f=>{ f.style.display = methodSel.value === 'gemini' ? '' : 'none'; });
+        lenHint();
       });
+      // honest time/size information for long or big videos (everything runs inside the browser)
+      function lenHint(){
+        const box = opts.querySelector('.wmr-len'); if(!box) return;
+        if(!vw || !vh || !dur){ box.style.display = 'none'; return; }
+        const m = methodSel.value, q = body.querySelector('#wmrQuality').value, px = vw * vh / (1280 * 720), frames = dur * 30;
+        const fmt = min=>min < 1.5 ? 'about a minute' : min < 90 ? 'about ' + Math.round(min) + ' minutes' : 'about ' + (min / 60).toFixed(1) + ' hours';
+        let msg = '';
+        if(m === 'plate'){
+          const maxS = Math.floor(120 * 0 + 45 / px);
+          msg = (dur > 120 || dur > maxS) ? '⛔ Clean-background match works only on short clips: up to ' + Math.min(120, maxS) + ' s at this video size (this one is ' + fmtTime(dur) + '). Trim it, or use Smart fill.' : '';
+        } else if(m === 'gemini'){
+          msg = dur > 180 ? '⛔ Gemini ✦ exact removal works on videos up to 3 minutes (this one is ' + fmtTime(dur) + '). Trim it, or use Smart fill with a box.'
+            : dur > 20 ? '⏱ This video is ' + fmtTime(dur) + ' — every frame is processed, which takes ' + fmt(frames * 0.5 * Math.max(0.5, px) / Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)) / 60) + ' on this device. It runs in parts, so long clips are fine. Keep this tab open.' : '';
+        } else if(dur > 60){
+          const fps = (q.indexOf('ultrafast') === 0 ? 20 : 8) / px, est = frames / fps / 60;
+          msg = '⏱ Long video (' + fmtTime(dur) + ', ' + vw + '×' + vh + '). The whole video is rebuilt inside your browser: ' + fmt(est) + ' with this quality' + (q.indexOf('ultrafast') === 0 ? '' : ' (“Small file (fastest)” is about 2.5× quicker)') + '. The video is read straight from your file, so size is not a problem — keep this tab open.';
+        }
+        box.textContent = msg; box.style.display = msg ? '' : 'none';
+      }
+      body.querySelector('#wmrQuality').addEventListener('change', lenHint);
 
       const row = el(`<div class="btn-row"></div>`);
       const prevBtn = el(`<button class="btn secondary">👁️ Preview this frame</button>`);
@@ -11676,6 +11760,12 @@ TOOL_IMPL.videowmremove = {
       for(let j = 0; j < k.length - 1; j++){
         const t0 = k[j].t, t1 = k[j+1].t, dt = t1 - t0;
         if(!(dt > 0)) continue;
+        const A0 = k[j], B0 = k[j+1];
+        if(dt < 0.5 && Math.hypot((B0.x - A0.x) * vw, (B0.y - A0.y) * vh) > 1.2 * Math.max(A0.w * vw, A0.h * vh)){ // a jump to another place: hold the old box, then the new one — never one box spanning both
+          const bA = boxPx(A0.x, A0.y, A0.w, A0.h, margin), bB = boxPx(B0.x, B0.y, B0.w, B0.h, margin), tm = t0 + dt / 2;
+          if(bA) res.push({ ...bA, from:t0, to:tm, slice:true }); if(bB) res.push({ ...bB, from:tm, to:t1, slice:true });
+          continue;
+        }
         const n = Math.max(1, Math.ceil(dt/step));
         for(let s = 0; s < n; s++){
           const ta = t0 + dt*s/n, tb = t0 + dt*(s+1)/n;
@@ -11791,13 +11881,27 @@ TOOL_IMPL.videowmremove = {
     }
     function graphArgs(g, withAudio){ return g.kind === 'vf' ? ['-vf', g.graph] : ['-filter_complex', g.graph, '-map', '[vout]'].concat(withAudio ? ['-map', '0:a?'] : []); }
 
+    // The video is MOUNTED (read straight from the file, nothing copied into the engine's memory), so long / big videos are no longer limited by memory for reading;
+    // if mounting is not possible it falls back to copying the file in.
+    let inputMounted = false;
+    async function dropInput(ffmpeg){
+      if(inputMounted){ try{ await ffmpeg.unmount('/wmin'); }catch(e){} inputMounted = false; }
+      else { try{ await ffmpeg.deleteFile(inputName); }catch(e){} }
+      inputWrittenFor = null;
+    }
     async function ensureInput(ffmpeg, fetchFile, prog){
       if(inputWrittenFor === file) return;
-      if(inputWrittenFor){ try{ await ffmpeg.deleteFile(inputName); }catch(e){} inputWrittenFor = null; }
+      if(inputWrittenFor) await dropInput(ffmpeg);
       const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g,'') || 'mp4';
-      inputName = 'wm_in.' + ext;
       if(prog) prog.set(8, 'Reading video…');
-      await ffmpeg.writeFile(inputName, await fetchFile(file));
+      try{
+        try{ await ffmpeg.createDir('/wmin'); }catch(e){}
+        await ffmpeg.mount('WORKERFS', { files: [ new File([file], 'wm_in.' + ext, { type: file.type }) ] }, '/wmin');
+        inputName = '/wmin/wm_in.' + ext; inputMounted = true;
+      }catch(e){
+        inputMounted = false; inputName = 'wm_in.' + ext;
+        await ffmpeg.writeFile(inputName, await fetchFile(file));
+      }
       inputWrittenFor = file;
     }
     function readOpts(){
@@ -11843,7 +11947,7 @@ TOOL_IMPL.videowmremove = {
     async function doPlate(preview, out, prog, o){
       if(!dur || !vw || !vh) throw new Error('Wait until the video has loaded, then try again.');
       if(dur > 120) throw new Error('Clean-background match works on clips up to 2 minutes. Trim the video first, then run it again.');
-      if(!preview && vw*vh*dur > 1280*720*45) throw new Error('This video is too big for the in-browser engine (size × length). Trim it or reduce its size first, or use another method.');
+      if(!preview && vw*vh*dur > 1280*720*45) throw new Error('This video is too big for Clean-background match (size × length): at ' + vw + '×' + vh + ' it works up to about ' + Math.floor(45 * 1280 * 720 / (vw * vh)) + ' seconds. Trim it, or use Smart fill.');
       prog.set(3, 'Loading video engine…');
       const { ffmpeg, fetchFile } = await ensureFFmpeg();
       const logs = []; const unlog = attachLog(ffmpeg, logs);
@@ -11989,61 +12093,83 @@ TOOL_IMPL.videowmremove = {
     async function doGemini(preview, out, prog, o){
       if(!dur || !vw || !vh) throw new Error('Wait until the video has loaded, then try again.');
       if(Math.min(vw, vh) < 320) throw new Error('This video is too small for the Gemini ✦ method (shortest side under 320 px).');
-      if(dur > 40) throw new Error('This method works on clips up to 40 seconds (Gemini / Veo clips are about 8 seconds). Trim the video first, then run it again.');
+      if(dur > 180) throw new Error('This method works on videos up to 3 minutes (Gemini / Veo clips are usually about 8 seconds) because every frame is processed. For a longer video, trim it, or use Smart fill with a box.');
       prog.set(3, 'Loading video engine…');
       const { ffmpeg, fetchFile } = await ensureFFmpeg();
       const logs = []; const unlog = attachLog(ffmpeg, logs);
       const rm = async n=>{ try{ await ffmpeg.deleteFile(n); }catch(e){} };
       const run = async (args, text, a)=>{ if(a != null) prog.set(a, text); logs.length = 0; const c = await ffmpeg.exec(args); if(c !== 0) throw new Error('Could not process this video (' + (logs.slice(-2).join(' ').slice(0,160) || 'unknown') + ')'); };
-      const files = ['gm_c.raw', 'gm_box.raw', 'gm_f.png', 'wm_out.mp4'];
-      let pool = null;
+      const files = ['gm_c.raw', 'gm_box.raw', 'gm_f.png', 'wm_out.mp4', 'gm_list.txt'];
+      let pool = null; const segFiles = [];
       try{
         await ensureInput(ffmpeg, fetchFile, prog);
         const info = await probeInfo(ffmpeg); const F = Number(info.fps.toFixed(3));
         const C = Math.max(224, Math.min(320, Math.round(Math.min(vw, vh) * 0.3) & ~1));
         const OX = vw - C, OY = vh - C, toRgb = `scale=in_range=${info.range}:in_color_matrix=${info.mat}:out_range=pc,format=rgb24`;
-        const frameBytes = C * C * 3, nExp = Math.ceil(dur * F) + 2;
-        if(!preview && frameBytes * nExp > 110 * 1048576) throw new Error('This clip is too long for the in-browser engine at its frame rate (about ' + Math.floor(110 * 1048576 / frameBytes / F) + ' seconds is the limit). Trim it and run again.');
-        for(const n of files) await rm(n);
-        // 1) the bottom-right corner of every frame (or one frame for the preview) as raw RGB
+        const frameBytes = C * C * 3;
+        // long videos run in segments so only ~100 MB of raw corner pictures are in memory at a time; each segment is cut and rebuilt with the same -ss/-t, so frames always line up
+        const SEG = window.__gmSeg || Math.max(6, Math.floor(100 * 1048576 / frameBytes / F)), nSeg = preview ? 1 : Math.max(1, Math.ceil(dur / SEG));
         const tPrev = Math.min(Math.max(0, curT()), Math.max(0, dur - 0.05));
-        const seekArgs = preview ? ['-ss', tPrev.toFixed(3)] : [];
-        await run(['-y', ...seekArgs, '-i', inputName, '-an', '-vf', `fps=${F},crop=${C}:${C}:${OX}:${OY},${toRgb}`, ...(preview ? ['-frames:v', '1'] : []), '-f', 'rawvideo', 'gm_c.raw'], 'Step 1/4 · reading the corner of every frame…', 6);
-        const raw = await ffmpeg.readFile('gm_c.raw'); await rm('gm_c.raw');
-        const cnt = Math.floor(raw.length / frameBytes);
-        if(!cnt) throw new Error('Could not read frames from this video.');
-        const patchOf = i=>{ const a = new Uint8ClampedArray(C * C * 4); const b = raw.subarray(i * frameBytes, (i + 1) * frameBytes); for(let k = 0, q = 0, t = 0; k < C * C; k++){ a[q++] = b[t++]; a[q++] = b[t++]; a[q++] = b[t++]; a[q++] = 255; } return a; };
-        // 2) find the star (several frames, in case the first one is unlucky)
-        prog.set(14, 'Step 2/4 · looking for the ✦ …');
+        for(const n of files) await rm(n);
         pool = await gmPool(vw, vh, preview ? 1 : Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)));
-        let det = null;
-        for(const i of [0, Math.floor(cnt / 2), cnt - 1, Math.floor(cnt / 4), Math.floor(cnt * 3 / 4)]){
-          const a = patchOf(i);
-          const r = await pool.job(0, { patch: a.buffer, C, mode: 'auto', bx: OX, by: OY, bw: C, bh: C }, [a.buffer]);
-          if(r.sure && r.size > 0 && r.x >= 0){ det = r; break; }
-        }
-        if(!det) throw new Error('No Gemini ✦ mark was found in this video. It may not be a Gemini / Veo video, it may have been resized or re-encoded after download, or it may carry the small “Veo” text mark instead (use 🅥 “Veo” text, then Smart fill).');
-        const pad = 8, even = v=>v & ~1;
-        const bx = Math.max(OX & ~1, even(det.x - pad)), by = Math.max(OY & ~1, even(det.y - pad));
-        const bw = Math.min(even(det.size + 2 * pad + 1), vw - bx), bh = Math.min(even(det.size + 2 * pad + 1), vh - by);
-        const mode = /^standard/.test(det.src) ? 'never' : 'auto';
-        // 3) every frame, in parallel
-        const boxes = new Uint8Array(cnt * bw * bh * 3); let next = 0, doneN = 0, fixedN = 0;
-        const workers = Array.from({length: pool.n}, (_, wi)=>(async ()=>{
-          for(;;){
-            const i = next++; if(i >= cnt) break;
-            const a = patchOf(i);
-            let r = await pool.job(wi, { patch: a.buffer, C, mode, bx, by, bw, bh }, [a.buffer]);
-            if(!r.sure && mode === 'never'){ const a2 = patchOf(i); r = await pool.job(wi, { patch: a2.buffer, C, mode: 'auto', bx, by, bw, bh }, [a2.buffer]); } // second try with the wider search before giving a frame up
-            boxes.set(new Uint8Array(r.box), i * bw * bh * 3); if(r.sure) fixedN++;
-            doneN++; prog.set(16 + 70 * doneN / cnt, 'Step 3/4 · removing the ✦ · frame ' + doneN + ' of ' + cnt);
+        let geom = null, cntAll = 0, fixedAll = 0, previewBoxes = null;
+        for(let sg = 0; sg < nSeg; sg++){
+          const start = preview ? tPrev : sg * SEG, len = preview ? 0 : Math.min(SEG, dur - start);
+          const inArgs = ['-ss', start.toFixed(3), ...(preview ? [] : ['-t', len.toFixed(3)]), '-i', inputName];
+          const segTxt = nSeg > 1 ? ' (part ' + (sg + 1) + ' of ' + nSeg + ')' : '';
+          const P0 = 6 + 88 * sg / nSeg, P1 = 6 + 88 * (sg + 1) / nSeg;
+          // 1) the bottom-right corner of every frame of this part (or one frame for the preview) as raw RGB
+          await run(['-y', ...inArgs, '-an', '-vf', `fps=${F},crop=${C}:${C}:${OX}:${OY},${toRgb}`, ...(preview ? ['-frames:v', '1'] : []), '-f', 'rawvideo', 'gm_c.raw'], 'Step 1/4 · reading the corner of every frame' + segTxt + '…', P0);
+          const raw = await ffmpeg.readFile('gm_c.raw'); await rm('gm_c.raw');
+          const cnt = Math.floor(raw.length / frameBytes);
+          if(!cnt) throw new Error('Could not read frames from this video.');
+          const patchOf = i=>{ const a = new Uint8ClampedArray(C * C * 4); const b = raw.subarray(i * frameBytes, (i + 1) * frameBytes); for(let k = 0, q = 0, t = 0; k < C * C; k++){ a[q++] = b[t++]; a[q++] = b[t++]; a[q++] = b[t++]; a[q++] = 255; } return a; };
+          // 2) find the star once (several frames, in case the first one is unlucky)
+          if(!geom){
+            prog.set(P0 + 4, 'Step 2/4 · looking for the ✦ …');
+            let det = null;
+            for(const i of [0, Math.floor(cnt / 2), cnt - 1, Math.floor(cnt / 4), Math.floor(cnt * 3 / 4)]){
+              const a = patchOf(i);
+              const r = await pool.job(0, { patch: a.buffer, C, mode: 'auto', bx: OX, by: OY, bw: C, bh: C }, [a.buffer]);
+              if(r.sure && r.size > 0 && r.x >= 0){ det = r; break; }
+            }
+            if(!det) throw new Error('No Gemini ✦ mark was found in this video. It may not be a Gemini / Veo video, it may have been resized or re-encoded after download, or it may carry the small “Veo” text mark instead (use 🅥 “Veo” text, then Smart fill).');
+            const pad = 8, even = v=>v & ~1;
+            const bx = Math.max(OX & ~1, even(det.x - pad)), by = Math.max(OY & ~1, even(det.y - pad));
+            geom = { bx, by, bw: Math.min(even(det.size + 2 * pad + 1), vw - bx), bh: Math.min(even(det.size + 2 * pad + 1), vh - by), mode: /^standard/.test(det.src) ? 'never' : 'auto' };
           }
-        })());
-        await Promise.all(workers);
-        pool.close(); pool = null;
+          const { bx, by, bw, bh, mode } = geom;
+          // 3) every frame, in parallel
+          const boxes = new Uint8Array(cnt * bw * bh * 3); let next = 0, doneN = 0, fixedN = 0;
+          const workers = Array.from({length: pool.n}, (_, wi)=>(async ()=>{
+            for(;;){
+              const i = next++; if(i >= cnt) break;
+              const a = patchOf(i);
+              let r = await pool.job(wi, { patch: a.buffer, C, mode, bx, by, bw, bh }, [a.buffer]);
+              if(!r.sure && mode === 'never'){ const a2 = patchOf(i); r = await pool.job(wi, { patch: a2.buffer, C, mode: 'auto', bx, by, bw, bh }, [a2.buffer]); } // second try with the wider search before giving a frame up
+              boxes.set(new Uint8Array(r.box), i * bw * bh * 3); if(r.sure) fixedN++;
+              doneN++; prog.set(P0 + (P1 - P0) * 0.1 + (P1 - P0) * 0.75 * doneN / cnt, 'Step 3/4 · removing the ✦' + segTxt + ' · frame ' + doneN + ' of ' + cnt);
+            }
+          })());
+          await Promise.all(workers);
+          cntAll += cnt; fixedAll += fixedN;
+          if(preview){ previewBoxes = boxes; break; }
+          // 4) put the cleaned boxes back and encode this part
+          await ffmpeg.writeFile('gm_box.raw', boxes);
+          const one = nSeg === 1, segName = one ? 'wm_out.mp4' : 'gm_seg_' + sg + '.mp4';
+          const fc = `[0:v]fps=${F},format=yuv420p[b];[1:v]scale=in_range=pc:out_range=${info.range}:out_color_matrix=${info.mat},format=yuv420p[p];[b][p]overlay=${bx}:${by}:eof_action=pass:repeatlast=0,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
+          const base = ['-y', ...inArgs, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', bw + 'x' + bh, '-framerate', String(F), '-i', 'gm_box.raw', '-filter_complex', fc, '-map', '[vout]', '-map', '0:a?', '-c:v', 'libx264', '-preset', o.preset, '-crf', o.crf, '-pix_fmt', 'yuv420p'];
+          const txt = 'Step 4/4 · writing the video' + segTxt + '…', pe = P0 + (P1 - P0) * 0.9;
+          if(one){
+            try{ await run([...base, '-c:a', 'copy', '-movflags', '+faststart', segName], txt, pe); }
+            catch(e){ await rm(segName); await run([...base, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', segName], txt, pe); }
+          } else { await run([...base, '-c:a', 'aac', '-b:a', '160k', segName], txt, pe); segFiles.push(segName); }
+          await rm('gm_box.raw');
+        }
         if(preview){
+          const { bx, by, bw, bh } = geom, boxes = previewBoxes, fixedN = fixedAll;
           // before / after, enlarged, plus the whole frame
-          await run(['-y', ...seekArgs, '-i', inputName, '-an', '-vf', `fps=${F},${toRgb}`, '-frames:v', '1', 'gm_f.png'], 'Rendering preview…', 92);
+          await run(['-y', '-ss', tPrev.toFixed(3), '-i', inputName, '-an', '-vf', `fps=${F},${toRgb}`, '-frames:v', '1', 'gm_f.png'], 'Rendering preview…', 92);
           const url = URL.createObjectURL(new Blob([await ffmpeg.readFile('gm_f.png')], {type:'image/png'}));
           const img = await new Promise((res, rej)=>{ const im = new Image(); im.onload = ()=>res(im); im.onerror = ()=>rej(new Error('Preview failed')); im.src = url; });
           const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
@@ -12057,25 +12183,25 @@ TOOL_IMPL.videowmremove = {
           const whole = new Image(); whole.src = cv.toDataURL('image/png'); whole.style.cssText = 'width:100%; border-radius:10px; border:1px solid #E6E8EC;'; box.appendChild(whole);
           out.appendChild(box); return;
         }
-        // 4) put the cleaned boxes back and encode
-        prog.set(88, 'Step 4/4 · writing the video…');
-        await ffmpeg.writeFile('gm_box.raw', boxes);
-        const fc = `[0:v]fps=${F},format=yuv420p[b];[1:v]scale=in_range=pc:out_range=${info.range}:out_color_matrix=${info.mat},format=yuv420p[p];[b][p]overlay=${bx}:${by}:eof_action=pass:repeatlast=0,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
-        const base = ['-y', '-i', inputName, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', bw + 'x' + bh, '-framerate', String(F), '-i', 'gm_box.raw', '-filter_complex', fc, '-map', '[vout]', '-map', '0:a?', '-c:v', 'libx264', '-preset', o.preset, '-crf', o.crf, '-pix_fmt', 'yuv420p'];
-        try{ await run([...base, '-c:a', 'copy', '-movflags', '+faststart', 'wm_out.mp4'], 'Step 4/4 · writing the video…', 90); }
-        catch(e){ await rm('wm_out.mp4'); await run([...base, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'wm_out.mp4'], 'Step 4/4 · writing the video…', 90); }
+        if(segFiles.length){ // join the parts without re-encoding
+          prog.set(95, 'Joining the parts…');
+          await ffmpeg.writeFile('gm_list.txt', new TextEncoder().encode(segFiles.map(n=>"file '" + n + "'").join('\n') + '\n'));
+          await run(['-y', '-f', 'concat', '-safe', '0', '-i', 'gm_list.txt', '-c', 'copy', '-movflags', '+faststart', 'wm_out.mp4'], 'Joining the parts…', 95);
+          for(const n of segFiles) await rm(n);
+        }
         prog.set(97, 'Preparing file…');
         const data = await ffmpeg.readFile('wm_out.mp4');
         const name = file.name.replace(/\.[^.]+$/, '') + '-no-watermark.mp4';
         const blob = new Blob([data], {type:'video/mp4'});
         downloadBlob(blob, name);
         prog.set(100, 'Done'); prog.remove();
-        mountResult(out, `Done — ${name} (${(blob.size/1048576).toFixed(1)}MB) downloaded. The ✦ was cleaned in ${fixedN} of ${cnt} frames` + (fixedN < cnt ? ` — the other ${cnt - fixedN} frames were left as they were because the star was not clear enough to remove safely.` : '.'));
+        mountResult(out, `Done — ${name} (${(blob.size/1048576).toFixed(1)}MB) downloaded. The ✦ was cleaned in ${fixedAll} of ${cntAll} frames` + (fixedAll < cntAll ? ` — the other ${cntAll - fixedAll} frames were left as they were because the star was not clear enough to remove safely.` : '.'));
         await freeInput();
       } finally {
         if(pool) pool.close();
         unlog();
         for(const n of files) await rm(n);
+        for(const n of segFiles) await rm(n);
       }
     }
 
