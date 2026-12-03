@@ -14,7 +14,7 @@ Rules that never change are in `CLAUDE.md` (no Supabase / Cloud Run, no password
 7. Never ask the owner to paste secrets in chat; secrets live only in GitHub repo secrets.
 
 ## Update numbers and sessions (read before you start)
-- **Latest update: UPDATE_86** (Claude — long videos + automatic tracking of moving watermarks, on top of UPDATE_85). The next session uses **UPDATE_87**, then 88 … Never reuse a number.
+- **Latest update: UPDATE_87** (Claude — "Add running watermark" mode in the video tool, on top of UPDATE_86). The next session uses **UPDATE_88**, then 89 … Never reuse a number.
 - **AI Handover Notice (Google AI Studio ⇄ Claude AI):**
   - **UPDATE_01 to UPDATE_77** were executed by Claude AI.
   - **UPDATE_78** was executed by Google AI Studio (Gemini Engine) on 1 Nov 2026 per user's direct instruction to align pages with real Google Search Console impressions and establish permanent Page 1 ranking.
@@ -461,6 +461,12 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 
 ## UPDATE_77 — clean printed PDFs (24 Oct)
 - Resume Builder "⬇ PDF" (window.print) printed the site footer (support e-mail, Contact · Privacy …). Print CSS now hides everything outside `.app` in Resume_build.html, and `.site-trust` is hidden in print on tn-rent-agreement, tn-sale-deed and health-check too. Checked by printing the sample resume to PDF in headless Chromium: no site text left. Resume PDFs never carried a watermark.
+
+## UPDATE_87 — Add a running / moving watermark (Claude)
+- `videowmremove` now has two tabs at the top (`mode`): "🧹 Remove a watermark" (everything before) and "🏷️ Add a running watermark" (the tab names deliberately differ from the run buttons "Remove watermark" / "Add watermark" so tests and users never click the wrong one) (`paintAdd`, `doAdd`, state object `AD`). Your own text (Tamil works) or logo, drawn by the BROWSER into a PNG (`adMarkCanvas` — no font files needed) and moved by an ffmpeg `overlay` time expression (`adExpr`); `adMotion` is the same maths in JavaScript for the live preview (keep the two in sync). Movements: running left→right / right→left (lane top/middle/bottom, seconds-to-cross), bouncing, hopping between the 4 corners every N s, diagonal drift, tiled diagonal pattern over the whole video, fixed (5 places). Also: size %, opacity, colour, bold, outline, show-only-between seconds, remove sound, same Quality choices as removal (default veryfast crf18). Output keeps the original resolution; audio copied (aac fallback).
+- Verified on a 1280×720 black test video with sound through the real tool + ffmpeg.wasm and measured on the output: running = 205 px/s for an 8 s crossing with a 360 px mark (formula (W+w)/S), lane exact; hop = TL → TR → BR → BL at t = 1/4/7/10 s with 3 s hops; bounce always inside the frame; tile covers the whole frame (6 % lit); fixed mark visible only inside the 2–4 s window; mute removes the audio stream; Tamil text renders correctly.
+- Helpers inside the tool are local (`adErr`, `adLoadImg`) — `loadImg`/`err` of `category-imgx.js` are NOT global.
+- Registry/SEO: tool description + keywords mention adding a watermark; Tamil name "வீடியோ Watermark நீக்கு / சேர்"; SEO page gained the FAQ "Can I add a running watermark to my own video?" (`tools/video-watermark-remover.html` regenerated, only that URL's `<lastmod>` bumped). `sw.js` v124.
 
 ## UPDATE_86 — Long videos + auto-tracking a moving watermark (Claude)
 - BUG I introduced in UPDATE_82 and fixed here: the "Gemini / Veo exact" option was inserted FIRST in the method `<select>` without `selected` on Smart fill, so the tool opened with the Gemini method as default — any other video then ended in "No Gemini ✦ mark found" (looked like "video not allowed"). `delogo` now has `selected`. Keep a test: open the tool, draw a box, press Remove without touching the method.
