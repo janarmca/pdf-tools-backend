@@ -11689,7 +11689,7 @@ TOOL_IMPL.videowmremove = {
             <select id="wmrQuality">
               <option value="veryfast:15">Best quality — same resolution, bigger file, slower</option>
               <option value="veryfast:18" selected>Balanced — recommended (same resolution, high quality)</option>
-              <option value="ultrafast:24">Small file — fastest, lower quality</option>
+              <option value="ultrafast:24">Fastest — quick, lower quality</option>
             </select>
           </div>
           <div class="note wmr-len" style="display:none; margin:2px 0 6px; grid-column:1 / -1;"></div>
@@ -11720,8 +11720,8 @@ TOOL_IMPL.videowmremove = {
           msg = dur > 180 ? '⛔ Gemini ✦ exact removal works on videos up to 3 minutes (this one is ' + fmtTime(dur) + '). Trim it, or use Smart fill with a box.'
             : dur > 20 ? '⏱ This video is ' + fmtTime(dur) + ' — every frame is processed, which takes ' + fmt(frames * 0.5 * Math.max(0.5, px) / Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)) / 60) + ' on this device. It runs in parts, so long clips are fine. Keep this tab open.' : '';
         } else if(dur > 60){
-          const fps = (q.indexOf('ultrafast') === 0 ? 20 : 8) / px, est = frames / fps / 60;
-          msg = '⏱ Long video (' + fmtTime(dur) + ', ' + vw + '×' + vh + '). The whole video is rebuilt inside your browser: ' + fmt(est) + ' with this quality' + (q.indexOf('ultrafast') === 0 ? '' : ' (“Small file (fastest)” is about 2.5× quicker)') + '. The video is read straight from your file, so size is not a problem — keep this tab open.';
+          const fps = (q.indexOf('ultrafast') === 0 ? 50 : 15) / px, est = frames / fps / 60;
+          msg = '⏱ Long video (' + fmtTime(dur) + ', ' + vw + '×' + vh + '). The whole video is rebuilt inside your browser: ' + fmt(est) + ' with this quality' + (q.indexOf('ultrafast') === 0 ? '' : ' (“Fastest” is about 3× quicker)') + '. The video is read straight from your file, so size is not a problem — keep this tab open.';
         }
         box.textContent = msg; box.style.display = msg ? '' : 'none';
       }
@@ -11915,7 +11915,7 @@ TOOL_IMPL.videowmremove = {
       return {
         method: body.querySelector('#wmrMethod').value,
         margin: Math.min(40, Math.max(0, parseInt(body.querySelector('#wmrMargin').value, 10) || 0)),
-        crf: body.querySelector('#wmrQuality').value.split(':')[1], preset: body.querySelector('#wmrQuality').value.split(':')[0],
+        crf: body.querySelector('#wmrQuality').value.split(':')[1], preset: body.querySelector('#wmrQuality').value.split(':')[0], q: body.querySelector('#wmrQuality').value,
         zoomBack: body.querySelector('#wmrZoom').checked,
         tone: body.querySelector('#wmrTone').value,
         thick: parseInt(body.querySelector('#wmrThick').value, 10) || 4
@@ -11999,7 +11999,7 @@ TOOL_IMPL.videowmremove = {
           return;
         }
         const fc = `[0:v]format=gbrp[v0];[1:v]fps=${F},format=gbrp[p0];${plateMask('v0','p0','mo')};[mo]scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
-        const base = ['-y','-i', inputName, '-i', cur, '-filter_complex', fc, '-map','[vout]','-map','0:a?','-c:v','libx264','-preset', o.preset, '-crf', o.crf, '-pix_fmt','yuv420p'];
+        const base = ['-y','-i', inputName, '-i', cur, '-filter_complex', fc, '-map','[vout]','-map','0:a?','-c:v','libx264','-preset', o.preset, '-crf', o.crf, ...rateArgs(o.q), '-pix_fmt','yuv420p'];
         try{
           await run([...base, '-c:a','copy','-movflags','+faststart','wm_out.mp4'], 30, 96, 'Step 4/4 · removing watermark…');
         }catch(e){
@@ -12119,7 +12119,7 @@ TOOL_IMPL.videowmremove = {
           <div class="field wma-vpos"><label>Lane</label><select id="wmaVpos"><option value="t">Top</option><option value="m">Middle</option><option value="b">Bottom</option></select></div>
           <div class="field wma-pos" style="display:none;"><label>Place</label><select id="wmaPos"><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option><option value="c">Centre</option></select></div>
           <div class="field"><label>Show only between (seconds, optional)</label><div style="display:flex; gap:6px;"><input type="number" id="wmaFrom" min="0" step="0.5" placeholder="from" style="width:50%;"><input type="number" id="wmaTo" min="0" step="0.5" placeholder="to" style="width:50%;"></div></div>
-          <div class="field"><label>Quality</label><select id="wmaQuality"><option value="veryfast:15">Best quality — same resolution, bigger file, slower</option><option value="veryfast:18">Balanced — recommended</option><option value="ultrafast:24">Small file — fastest</option></select></div>
+          <div class="field"><label>Quality</label><select id="wmaQuality"><option value="veryfast:15">Best quality — same resolution, bigger file, slower</option><option value="veryfast:18">Balanced — recommended</option><option value="ultrafast:24">Fastest — quick, lower quality</option></select></div>
           <div class="field"><label>Sound</label><label style="cursor:pointer;"><input type="checkbox" id="wmaMute"> Remove the sound</label></div></div>
         <div class="wma-info" style="color:#8a8f98; margin-top:8px;"></div></div>`);
       body.appendChild(panel);
@@ -12127,7 +12127,7 @@ TOOL_IMPL.videowmremove = {
       const showHide = ()=>{ const mo = AD.motion; panel.querySelector('.wma-speed').style.display = (mo === 'fixed' || mo === 'tile' || mo === 'hop') ? 'none' : ''; panel.querySelector('.wma-hop').style.display = mo === 'hop' ? '' : 'none';
         panel.querySelector('.wma-vpos').style.display = (mo === 'run-lr' || mo === 'run-rl') ? '' : 'none'; panel.querySelector('.wma-pos').style.display = mo === 'fixed' ? '' : 'none';
         panel.querySelector('.wma-text').style.display = AD.kind === 'text' ? '' : 'none'; panel.querySelector('.wma-logo').style.display = AD.kind === 'logo' ? '' : 'none'; };
-      const lenInfo = ()=>{ panel.querySelector('.wma-info').textContent = vw ? 'The video is ' + vw + '×' + vh + ' and ' + fmtTime(dur) + ' long — the result keeps the same size. It is rebuilt in your browser (about ' + Math.max(1, Math.round(dur * 30 / ((AD.quality.indexOf('ultrafast') === 0 ? 20 : 8) * 921600 / (vw * vh)) / 60)) + ' min).' : ''; };
+      const lenInfo = ()=>{ panel.querySelector('.wma-info').textContent = vw ? 'The video is ' + vw + '×' + vh + ' and ' + fmtTime(dur) + ' long — the result keeps the same size. It is rebuilt in your browser (about ' + Math.max(1, Math.round(dur * 30 / ((AD.quality.indexOf('ultrafast') === 0 ? 50 : 15) * 921600 / (vw * vh)) / 60)) + ' min).' : ''; };
       // fill the controls from AD, then listen
       panel.querySelector('input[name=wmaKind][value=' + AD.kind + ']').checked = true; $('wmaText').value = AD.text; $('wmaColor').value = AD.color; $('wmaBold').checked = AD.bold; $('wmaOutline').checked = AD.outline;
       $('wmaSize').value = AD.size; $('wmaOp').value = AD.opacity; $('wmaMotion').value = AD.motion; $('wmaSpeed').value = AD.speed; $('wmaHop').value = AD.hop; $('wmaVpos').value = AD.vpos; $('wmaPos').value = AD.pos;
@@ -12161,7 +12161,7 @@ TOOL_IMPL.videowmremove = {
         const fc = '[1:v]format=rgba' + (tile ? ',scale=' + vw + ':' + vh : '') + ',colorchannelmixer=aa=' + (AD.opacity / 100).toFixed(2) + '[mk];[0:v][mk]overlay=x=\'' + X + '\':y=\'' + Y + '\':eof_action=repeat' + en + ',scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]';
         ph = ({progress})=>{ const p = Math.min(1, Math.max(0, progress || 0)); prog.set(12 + p * 78, 'Adding the watermark… ' + Math.round(p * 100) + '%'); }; ffmpeg.on('progress', ph);
         prog.set(12, 'Adding the watermark…');
-        const base = ['-y', '-i', inputName, '-i', 'wm_mark.png', '-filter_complex', fc, '-map', '[vout]', ...(AD.mute ? [] : ['-map', '0:a?']), '-c:v', 'libx264', '-preset', pre, '-crf', crf, '-pix_fmt', 'yuv420p'];
+        const base = ['-y', '-i', inputName, '-i', 'wm_mark.png', '-filter_complex', fc, '-map', '[vout]', ...(AD.mute ? [] : ['-map', '0:a?']), '-c:v', 'libx264', '-preset', pre, '-crf', crf, ...rateArgs(AD.quality), '-pix_fmt', 'yuv420p'];
         try{ await ffmpeg.deleteFile('wm_out.mp4'); }catch(e){}
         let code = await ffmpeg.exec([...base, ...(AD.mute ? ['-an'] : ['-c:a', 'copy']), '-movflags', '+faststart', 'wm_out.mp4']);
         if(code !== 0 && !AD.mute){ try{ await ffmpeg.deleteFile('wm_out.mp4'); }catch(e){} code = await ffmpeg.exec([...base, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'wm_out.mp4']); }
@@ -12175,6 +12175,10 @@ TOOL_IMPL.videowmremove = {
       finally{ if(ph && ffRef){ try{ ffRef.off('progress', ph); }catch(e){} } if(unlog) unlog(); setBusy(false); }
     }
 
+
+    // Cap the output bitrate relative to the SOURCE bitrate. CRF alone can make a low-bitrate video several times bigger without looking any better
+    // (measured: a 1.5 Mbps 1080p source became 24 MB at CRF 18 and 41 MB at the 'fastest' setting). Multipliers allow for x264 being less efficient than newer codecs.
+    function rateArgs(qv){ if(!file || !dur) return []; const m = String(qv).indexOf('veryfast:15') === 0 ? 4 : String(qv).indexOf('veryfast') === 0 ? 2.5 : 1.6; const k = Math.max(1200, Math.round(file.size * 8 / 1000 / dur * m)); return ['-maxrate', k + 'k', '-bufsize', (2 * k) + 'k']; }
 
     // ---------- Gemini / Veo ✦ : exact removal, frame by frame ----------
     // The ✦ is a see-through white star composited into every frame:  frame = α·white + (1−α)·picture.  The open-source engine in libs/gemini-wm.min.js
@@ -12320,7 +12324,7 @@ TOOL_IMPL.videowmremove = {
           await ffmpeg.writeFile('gm_box.raw', boxes);
           const one = nSeg === 1, segName = one ? 'wm_out.mp4' : 'gm_seg_' + sg + '.mp4';
           const fc = `[0:v]fps=${F},format=yuv420p[b];[1:v]scale=in_range=pc:out_range=${info.range}:out_color_matrix=${info.mat},format=yuv420p[p];[b][p]overlay=${bx}:${by}:eof_action=pass:repeatlast=0,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
-          const base = ['-y', ...inArgs, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', bw + 'x' + bh, '-framerate', String(F), '-i', 'gm_box.raw', '-filter_complex', fc, '-map', '[vout]', '-map', '0:a?', '-c:v', 'libx264', '-preset', o.preset, '-crf', o.crf, '-pix_fmt', 'yuv420p'];
+          const base = ['-y', ...inArgs, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', bw + 'x' + bh, '-framerate', String(F), '-i', 'gm_box.raw', '-filter_complex', fc, '-map', '[vout]', '-map', '0:a?', '-c:v', 'libx264', '-preset', o.preset, '-crf', o.crf, ...rateArgs(o.q), '-pix_fmt', 'yuv420p'];
           const txt = 'Step 4/4 · writing the video' + segTxt + '…', pe = P0 + (P1 - P0) * 0.9;
           if(one){
             try{ await run([...base, '-c:a', 'copy', '-movflags', '+faststart', segName], txt, pe); }
@@ -12416,7 +12420,7 @@ TOOL_IMPL.videowmremove = {
         progHandler = ({progress})=>{ const p = Math.min(1, Math.max(0, progress || 0)); prog.set(12 + p*78, 'Removing watermark… ' + Math.round(p*100) + '%'); };
         ffmpeg.on('progress', progHandler);
         prog.set(12, 'Removing watermark…');
-        const baseArgs = ['-y','-i', inputName, ...graphArgs(graph, true), '-c:v','libx264','-preset', o.preset, '-crf', o.crf, '-pix_fmt','yuv420p'];
+        const baseArgs = ['-y','-i', inputName, ...graphArgs(graph, true), '-c:v','libx264','-preset', o.preset, '-crf', o.crf, ...rateArgs(o.q), '-pix_fmt','yuv420p'];
         try{ await ffmpeg.deleteFile('wm_out.mp4'); }catch(e){}
         let code = await ffmpeg.exec([...baseArgs, '-c:a','copy','-movflags','+faststart','wm_out.mp4']);
         if(code !== 0){ // audio codec not allowed inside .mp4 — re-encode just the audio

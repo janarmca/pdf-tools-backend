@@ -14,7 +14,7 @@ Rules that never change are in `CLAUDE.md` (no Supabase / Cloud Run, no password
 7. Never ask the owner to paste secrets in chat; secrets live only in GitHub repo secrets.
 
 ## Update numbers and sessions (read before you start)
-- **Latest update: UPDATE_87** (Claude — "Add running watermark" mode in the video tool, on top of UPDATE_86). The next session uses **UPDATE_88**, then 89 … Never reuse a number.
+- **Latest update: UPDATE_88** (Claude — video size/time honesty, on top of UPDATE_87). The next session uses **UPDATE_89**, then 90 … Never reuse a number.
 - **AI Handover Notice (Google AI Studio ⇄ Claude AI):**
   - **UPDATE_01 to UPDATE_77** were executed by Claude AI.
   - **UPDATE_78** was executed by Google AI Studio (Gemini Engine) on 1 Nov 2026 per user's direct instruction to align pages with real Google Search Console impressions and establish permanent Page 1 ranking.
@@ -461,6 +461,12 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 
 ## UPDATE_77 — clean printed PDFs (24 Oct)
 - Resume Builder "⬇ PDF" (window.print) printed the site footer (support e-mail, Contact · Privacy …). Print CSS now hides everything outside `.app` in Resume_build.html, and `.site-trust` is hidden in print on tn-rent-agreement, tn-sale-deed and health-check too. Checked by printing the sample resume to PDF in headless Chromium: no site text left. Resume PDFs never carried a watermark.
+
+## UPDATE_88 — Output size and time honesty in the video tool (Claude)
+- Measured on a generated 1080p 30 fps 30 s clip WITH sound (VP9-in-MP4 source, 5.7 MB / 1.5 Mbps) through the real tool: resolution, fps, duration and audio all unchanged; Smart fill default (veryfast crf18) = 104 s (≈ 8.6 fps at 1080p) but 24.4 MB (4× the source); the old "Small file — fastest" (ultrafast crf24) = 32 s but 40.7 MB — BIGGER, i.e. the label was wrong (ultrafast is inefficient). 
+- Fix: `rateArgs()` adds `-maxrate/-bufsize` = max(1200 kbps, source kbps × 4 | 2.5 | 1.6) for Best | Balanced | Fastest at every encode site (main run, plate, Gemini ✦, add-watermark). Result: Balanced 14.9 MB (−39 %), mean pixel error vs source 0.39 instead of 0.29 (invisible). The option is now called "Fastest — quick, lower quality" (not "Small file"). Multipliers allow for x264 being less efficient than VP9/HEVC/AV1 sources; raise them if users complain about softness on very low-bitrate sources.
+- Time estimates recalibrated from these measurements (veryfast ≈ 15 fps and ultrafast ≈ 50 fps at 720p-equivalent, scaled by pixels); they were 2.4× too pessimistic. They are for the sandbox's single core — real devices differ; the text only says "about".
+- `sw.js` v125.
 
 ## UPDATE_87 — Add a running / moving watermark (Claude)
 - `videowmremove` now has two tabs at the top (`mode`): "🧹 Remove a watermark" (everything before) and "🏷️ Add a running watermark" (the tab names deliberately differ from the run buttons "Remove watermark" / "Add watermark" so tests and users never click the wrong one) (`paintAdd`, `doAdd`, state object `AD`). Your own text (Tamil works) or logo, drawn by the BROWSER into a PNG (`adMarkCanvas` — no font files needed) and moved by an ffmpeg `overlay` time expression (`adExpr`); `adMotion` is the same maths in JavaScript for the live preview (keep the two in sync). Movements: running left→right / right→left (lane top/middle/bottom, seconds-to-cross), bouncing, hopping between the 4 corners every N s, diagonal drift, tiled diagonal pattern over the whole video, fixed (5 places). Also: size %, opacity, colour, bold, outline, show-only-between seconds, remove sound, same Quality choices as removal (default veryfast crf18). Output keeps the original resolution; audio copied (aac fallback).
