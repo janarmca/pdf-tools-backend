@@ -14,7 +14,7 @@ Rules that never change are in `CLAUDE.md` (no Supabase / Cloud Run, no password
 7. Never ask the owner to paste secrets in chat; secrets live only in GitHub repo secrets.
 
 ## Update numbers and sessions (read before you start)
-- **Latest update: UPDATE_88** (Claude — video size/time honesty, on top of UPDATE_87). The next session uses **UPDATE_89**, then 90 … Never reuse a number.
+- **Latest update: UPDATE_89** (Claude — output quality follows the uploaded video; watermark placement + logo+text, on top of UPDATE_88). The next session uses **UPDATE_90**, then 91 … Never reuse a number.
 - **AI Handover Notice (Google AI Studio ⇄ Claude AI):**
   - **UPDATE_01 to UPDATE_77** were executed by Claude AI.
   - **UPDATE_78** was executed by Google AI Studio (Gemini Engine) on 1 Nov 2026 per user's direct instruction to align pages with real Google Search Console impressions and establish permanent Page 1 ranking.
@@ -461,6 +461,12 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 
 ## UPDATE_77 — clean printed PDFs (24 Oct)
 - Resume Builder "⬇ PDF" (window.print) printed the site footer (support e-mail, Contact · Privacy …). Print CSS now hides everything outside `.app` in Resume_build.html, and `.site-trust` is hidden in print on tn-rent-agreement, tn-sale-deed and health-check too. Checked by printing the sample resume to PDF in headless Chromium: no site text left. Resume PDFs never carried a watermark.
+
+## UPDATE_89 — Quality "as per the uploaded video" + free watermark placement + logo+text (Claude)
+- Quality: the `<select>` values are now keys `same` (default) / `small` / `fast` → table `QUAL` {preset, crf, m:[h264 multiplier, other-codec multiplier]}: same = veryfast crf17, cap 1.2× / 1.8× the SOURCE video bitrate; small = veryfast crf22, 0.7× / 1.0×; fast = ultrafast crf20, 1.3× / 2.0×. The source codec and VIDEO bitrate are read once when the file is opened (`probeInfo` → `srcInfo`: codec, vkbps; falls back to file size minus 128 kbps audio) and used by `rateArgs(qk)` at every encode site. Resolution, fps and colour tags are never changed. Unit-checked on real files (h264 2817 / 5717 kb/s, vp9 1513 / 10525 kb/s). On the 1080p VP9 test source (1.5 Mbps, 5.7 MB): "same" = 10.3 MB (1.8× — x264 needs more bits than VP9), mean pixel error 0.48/255; the older uncapped CRF18 made 24.4 MB. For an H.264 source the cap is 1.2× so the file stays close to the original size.
+- Add-watermark placement: `AD.fx` / `AD.fy` (0…1 across the free space, margin 2 %) are used by the preview (`adMotion`) AND ffmpeg (`adExpr`): a FIXED mark can be dragged anywhere on the preview (or chosen from 9 places), a RUNNING mark can be dragged up/down (its lane). Selects show "Where I dragged it" when custom. Test: asked for the centre at (0.25, 0.70) → output centre (0.249, 0.697).
+- Mark kinds: 🔤 text, 🖼️ logo, 🖼️+🔤 logo + text (`AD.kind === 'both'`, `AD.layout` side | stack, drawn into ONE PNG so it moves/fixes as one unit). Both layouts checked visually on the output.
+- `sw.js` v126.
 
 ## UPDATE_88 — Output size and time honesty in the video tool (Claude)
 - Measured on a generated 1080p 30 fps 30 s clip WITH sound (VP9-in-MP4 source, 5.7 MB / 1.5 Mbps) through the real tool: resolution, fps, duration and audio all unchanged; Smart fill default (veryfast crf18) = 104 s (≈ 8.6 fps at 1080p) but 24.4 MB (4× the source); the old "Small file — fastest" (ultrafast crf24) = 32 s but 40.7 MB — BIGGER, i.e. the label was wrong (ultrafast is inefficient). 
