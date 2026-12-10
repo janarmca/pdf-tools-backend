@@ -11554,7 +11554,7 @@ TOOL_IMPL.videowmremove = {
         });
       }
       function renderRegions(){
-        renderOverlay();
+        renderOverlay(); try{ lenHint(); }catch(e){}
         listWrap.innerHTML = '';
         if(!regions.length){ listWrap.appendChild(el(`<div style="font-size:12.5px; color:#8a8f98; padding:4px 0;">No box yet — draw one over the watermark.</div>`)); return; }
         regions.forEach((r, i)=>{
@@ -11670,7 +11670,7 @@ TOOL_IMPL.videowmremove = {
             <br><span style="color:#8a8f98;">ℹ️ The invisible SynthID mark stays. Use only on videos you created or may edit. A small “Veo” text mark is different — use <b>🅥 “Veo” text</b> above, then Smart fill.</span>
           </div>
           <div class="note wmr-plate-opt" style="display:none; margin:6px 0 10px;">
-            <b>How this works:</b> the tool finds a clean copy of the background from the moments when the watermark is somewhere else, then puts it back wherever a see-through white watermark sits — no blur, original sharpness kept. It looks at the whole frame, so you do <b>not</b> need to draw boxes. Needs a <b>still camera / still background</b> (cartoons, slideshows, lectures, static shots). It is slow and runs fully in your browser: expect roughly 5–10 minutes for a 30-second phone video, and keep this tab open. Use <b>Preview this frame</b> first (about a minute).
+            <b>How this works:</b> the tool finds a clean copy of the background from the moments when the watermark is somewhere else, then puts it back wherever a see-through white watermark sits — no blur, original sharpness kept. With no box it works on the whole frame; <b>draw one box around the watermark</b> (or several, or a tracked one) and it works only there — much faster, and the rest of the picture is never touched. Any video size or length is accepted: big or long videos are processed in parts and joined. Needs a <b>still camera / still background</b> (cartoons, slideshows, lectures, static shots). It runs fully in your browser — the tab must stay open. Use <b>Preview this frame</b> first.
           </div>
           <div class="field wmr-eraser-opt" style="display:none;">
             <label>Watermark colour</label>
@@ -11714,8 +11714,10 @@ TOOL_IMPL.videowmremove = {
         const fmt = min=>min < 1.5 ? 'about a minute' : min < 90 ? 'about ' + Math.round(min) + ' minutes' : 'about ' + (min / 60).toFixed(1) + ' hours';
         let msg = '';
         if(m === 'plate'){
-          const maxS = Math.floor(120 * 0 + 45 / px);
-          msg = (dur > 120 || dur > maxS) ? '⛔ Clean-background match works only on short clips: up to ' + Math.min(120, maxS) + ' s at this video size (this one is ' + fmtTime(dur) + '). Trim it, or use Smart fill.' : '';
+          const c = plateCrop(), tot = plateTot(c), perSec = Math.max(0.35, c.CW * c.CH / (1280 * 720)) * 3.2;  // rough seconds of work per video second on a typical computer
+          msg = (c.cropped ? '✂️ Working only inside your box area (' + c.CW + '×' + c.CH + ') — fast.' : '🖼️ No box drawn — working on the whole ' + vw + '×' + vh + ' frame. Drawing one box around the watermark makes this much faster.')
+            + (dur > tot ? ' The video is ' + fmtTime(dur) + ', so it runs in parts of about ' + Math.max(6, Math.round(tot - 9)) + ' s and the parts are joined.' : '')
+            + ' Roughly ' + fmt(dur * perSec / 60) + ' on a typical computer; keep this tab open.';
         } else if(m === 'gemini'){
           msg = dur > 180 ? '⛔ Gemini ✦ exact removal works on videos up to 3 minutes (this one is ' + fmtTime(dur) + '). Trim it, or use Smart fill with a box.'
             : dur > 20 ? '⏱ This video is ' + fmtTime(dur) + ' — every frame is processed, which takes ' + fmt(frames * 0.5 * Math.max(0.5, px) / Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)) / 60) + ' on this device. It runs in parts, so long clips are fine. Keep this tab open.' : '';
@@ -11952,10 +11954,25 @@ TOOL_IMPL.videowmremove = {
       const f = m ? parseFloat(m[1]) : 30;
       return (f >= 5 && f <= 120) ? f : 30;
     }
+    // The area the clean-background method has to work on: just the box(es) you drew (+ a margin; for a tracked box, every keyframe), else the whole frame.
+    // Working on a box instead of a 1080×1920 frame is far faster and uses far less memory, and nothing outside the box is touched.
+    function plateCrop(){
+      const ev = v=>Math.floor(v / 2) * 2, whole = { CX:0, CY:0, CW:ev(vw), CH:ev(vh), cropped:false };
+      if(!regions.length || !vw || !vh) return whole;
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      regions.forEach(r=>{ (r.track && r.kf.length ? r.kf : [r]).forEach(b=>{ x0 = Math.min(x0, b.x * vw); y0 = Math.min(y0, b.y * vh); x1 = Math.max(x1, (b.x + b.w) * vw); y1 = Math.max(y1, (b.y + b.h) * vh); }); }); // boxes are stored as fractions of the frame (0…1)
+      if(!(x1 > x0 && y1 > y0)) return whole;
+      const pad = Math.max(16, Math.round(0.02 * Math.min(vw, vh)));
+      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(vw, x1 + pad); y1 = Math.min(vh, y1 + pad);
+      let CW = Math.max(64, ev(x1 - x0 + 1)), CH = Math.max(64, ev(y1 - y0 + 1)); CW = Math.min(CW, ev(vw)); CH = Math.min(CH, ev(vh));
+      const CX = Math.min(ev(x0), ev(vw) - CW), CY = Math.min(ev(y0), ev(vh) - CH);
+      if(CW * CH >= 0.8 * vw * vh) return whole;
+      return { CX, CY, CW, CH, cropped:true };
+    }
+    // how many seconds the method handles in one go (limited by browser memory): about 45 s of 1280×720, more for a small working area
+    function plateTot(c){ return window.__plTot || Math.max(12, Math.min(120, Math.floor(1280 * 720 * 45 / Math.max(1, c.CW * c.CH)))); }
     async function doPlate(preview, out, prog, o){
       if(!dur || !vw || !vh) throw new Error('Wait until the video has loaded, then try again.');
-      if(dur > 120) throw new Error('Clean-background match works on clips up to 2 minutes. Trim the video first, then run it again.');
-      if(!preview && vw*vh*dur > 1280*720*45) throw new Error('This video is too big for Clean-background match (size × length): at ' + vw + '×' + vh + ' it works up to about ' + Math.floor(45 * 1280 * 720 / (vw * vh)) + ' seconds. Trim it, or use Smart fill.');
       prog.set(3, 'Loading video engine…');
       const { ffmpeg, fetchFile } = await ensureFFmpeg();
       const logs = []; const unlog = attachLog(ffmpeg, logs);
@@ -11968,44 +11985,69 @@ TOOL_IMPL.videowmremove = {
         const c = await ffmpeg.exec(args);
         if(c !== 0) throw new Error('Could not process this video (' + (logs.slice(-2).join(' ').slice(0,160) || 'unknown') + ')');
       };
-      const files = ['pl_s0.mkv','pl_pa.mkv','pl_pb.mkv','pl_c.mkv','wm_prev.png','wm_out.mp4'];
+      const files = ['pl_s0.mkv','pl_pa.mkv','pl_pb.mkv','pl_c.mkv','wm_prev.png','wm_out.mp4','pl_list.txt'], segFiles = [];
       try{
         await ensureInput(ffmpeg, fetchFile, prog);
-        const F = Number((await probeFps(ffmpeg)).toFixed(3));
-        const pfps = dur <= 36 ? 2.5 : (dur <= 72 ? 1.25 : 0.8);
-        const R = Math.max(3, Math.round(4*pfps));
-        const PLATE = `tpad=start=${R}:stop=${R}:start_mode=clone:stop_mode=clone,tmedian=radius=${R}:percentile=0.5`;
+        const info = await probeInfo(ffmpeg), F = Number(info.fps.toFixed(3));
+        const { CX, CY, CW, CH, cropped } = plateCrop();
+        // colours are converted with the video's own matrix and range, so the patch that is put back matches the rest of the picture
+        const toRgb = `scale=in_range=${info.range}:in_color_matrix=${info.mat}:out_range=pc,format=gbrp`;
+        const toYuv = `scale=in_range=pc:out_range=${info.range}:out_color_matrix=${info.mat},format=yuv420p`;
+        const cropVf = cropped ? `crop=${CW}:${CH}:${CX}:${CY},` : '';
+        const pfps = 2.5, R = Math.max(3, Math.round(4 * pfps)), CTX = 4.5;
+        // clean-background = per-pixel median over ±4 s. At the very start / end of the video the window would be one-sided, so the sampled frames are MIRRORED
+        // (…3 2 1 | 0 1 2 … N-1 | N-2 N-3…) before the median — a plain "repeat the last frame" padding keeps a watermark that sits there at the end alive.
+        let PLATE = `tpad=start=${R}:stop=${R}:start_mode=clone:stop_mode=clone,tmedian=radius=${R}:percentile=0.5`;
+        const countFrames = async f=>{ logs.length = 0; try{ await ffmpeg.exec(['-i', f, '-f', 'null', '-']); }catch(e){} const m = logs.join('\n').match(/frame=\s*(\d+)/g); return m ? parseInt(m[m.length - 1].replace(/\D/g, ''), 10) : 0; };
+        const mirrorPlate = N=>`split=3[mm][hh][tt];[hh]trim=start_frame=1:end_frame=${R + 1},reverse,setpts=PTS-STARTPTS[h2];[tt]reverse,trim=start_frame=1:end_frame=${R + 1},setpts=PTS-STARTPTS[t2];[h2][mm][t2]concat=n=3:v=1:a=0,tmedian=radius=${R}:percentile=0.5,trim=start_frame=${R}:end_frame=${R + N},setpts=N/(${pfps}*TB)`;
+        const plateRun = (inF, outF, a, b, text)=>run(['-y','-i', inF, '-filter_complex', PLATE, '-map', '[vo]', '-c:v','ffv1', outF], a, b, text);
         const tPrev = Math.min(Math.max(0, curT()), Math.max(0, dur - 0.05));
-        const S = preview ? Math.max(0, tPrev - 4.5) : 0;
-        const seek = preview ? ['-ss', S.toFixed(2), '-t', '9'] : [];
+        const TOT = plateTot({ CW, CH }), single = preview || dur <= TOT;
+        const SEGLEN = single ? dur : Math.max(6, TOT - 2 * CTX), nSeg = preview ? 1 : (single ? 1 : Math.ceil(dur / SEGLEN));
+        const compose = (png, off)=>{
+          const pin = `[1:v]fps=${F},trim=start=${Math.max(0, off).toFixed(3)},setpts=PTS-STARTPTS,format=gbrp[p0]`;
+          const tail = png ? `,scale=in_range=${info.range}:in_color_matrix=${info.mat}:out_range=pc,format=rgb24` : ',scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p';
+          if(!cropped) return `[0:v]${toRgb}[v0];${pin};${plateMask('v0','p0','mo')};[mo]${toYuv}${tail}[vout]`;
+          return `[0:v]split=2[vf0][vc];[vc]crop=${CW}:${CH}:${CX}:${CY},${toRgb}[v0];${pin};${plateMask('v0','p0','mo')};[mo]${toYuv}[pt];[vf0]format=yuv420p[vf];[vf][pt]overlay=${CX}:${CY}:eof_action=pass:repeatlast=0${tail}[vout]`;
+        };
         for(const n of files) await rm(n);
-        await run(['-y', ...seek, '-i', inputName, '-an', '-vf', `fps=${pfps},format=gbrp`, '-c:v','ffv1','pl_s0.mkv'], 8, 12, 'Step 1/4 · sampling frames…');
-        let cur = 'pl_pa.mkv', alt = 'pl_pb.mkv';
-        await run(['-y','-i','pl_s0.mkv','-vf', PLATE, '-c:v','ffv1', cur], 12, 15, 'Step 2/4 · building clean background…');
-        for(let r = 0; r < 2; r++){
-          const base = 15 + r*7;
-          await run(['-y','-i','pl_s0.mkv','-i',cur,'-filter_complex', `[0:v]format=gbrp[a];[1:v]format=gbrp[b];${plateMask('a','b','o')}`, '-map','[o]','-c:v','ffv1','pl_c.mkv'], base, base + 4, 'Step 3/4 · refining background (' + (r+1) + '/2)…');
-          await rm(alt);
-          await run(['-y','-i','pl_c.mkv','-vf', PLATE, '-c:v','ffv1', alt], base + 4, base + 7, 'Step 3/4 · refining background (' + (r+1) + '/2)…');
-          await rm('pl_c.mkv'); await rm(cur); const t = cur; cur = alt; alt = t;
+        for(let sg = 0; sg < nSeg; sg++){
+          const a = preview ? tPrev : (single ? 0 : sg * SEGLEN), b = preview ? tPrev : (single ? dur : Math.min(dur, a + SEGLEN));
+          const sa = preview ? Math.max(0, tPrev - 4.5) : (single ? 0 : Math.max(0, a - CTX)), sb = preview ? Math.min(dur, sa + 9) : (single ? dur : Math.min(dur, b + CTX));
+          const P0 = 6 + 88 * sg / nSeg, P1 = 6 + 88 * (sg + 1) / nSeg, sp = x=>P0 + (P1 - P0) * x, segTxt = nSeg > 1 ? ' (part ' + (sg + 1) + ' of ' + nSeg + ')' : '';
+          await rm('pl_s0.mkv'); await rm('pl_pa.mkv'); await rm('pl_pb.mkv'); await rm('pl_c.mkv');
+          await run(['-y', '-ss', sa.toFixed(3), '-t', Math.max(0.5, sb - sa).toFixed(3), '-i', inputName, '-an', '-vf', `fps=${pfps},${cropVf}${toRgb}`, '-c:v','ffv1','pl_s0.mkv'], sp(0), sp(0.12), 'Step 1/4 · sampling frames' + segTxt + '…');
+          let cur = 'pl_pa.mkv', alt = 'pl_pb.mkv';
+          { const N = await countFrames('pl_s0.mkv'); PLATE = N > R + 2 ? mirrorPlate(N) + '[vo]' : `[0:v]tpad=start=${R}:stop=${R}:start_mode=clone:stop_mode=clone,tmedian=radius=${R}:percentile=0.5[vo]`; if(N > R + 2) PLATE = '[0:v]' + PLATE; }
+          await plateRun('pl_s0.mkv', cur, sp(0.12), sp(0.16), 'Step 2/4 · building clean background' + segTxt + '…');
+          for(let r = 0; r < 2; r++){
+            const base = 0.16 + r * 0.14;
+            await run(['-y','-i','pl_s0.mkv','-i',cur,'-filter_complex', `[0:v]format=gbrp[a];[1:v]format=gbrp[b];${plateMask('a','b','o')}`, '-map','[o]','-c:v','ffv1','pl_c.mkv'], sp(base), sp(base + 0.08), 'Step 3/4 · refining background (' + (r+1) + '/2)' + segTxt + '…');
+            await rm(alt);
+            await plateRun('pl_c.mkv', alt, sp(base + 0.08), sp(base + 0.14), 'Step 3/4 · refining background (' + (r+1) + '/2)' + segTxt + '…');
+            await rm('pl_c.mkv'); await rm(cur); const t = cur; cur = alt; alt = t;
+          }
+          if(preview){
+            await run(['-y','-ss', a.toFixed(3), '-i', inputName, '-i', cur, '-filter_complex', compose(true, a - sa), '-map','[vout]','-an','-frames:v','1','wm_prev.png'], sp(0.5), sp(0.98), 'Step 4/4 · rendering preview…');
+            const data = await ffmpeg.readFile('wm_prev.png');
+            const url = URL.createObjectURL(new Blob([data], {type:'image/png'}));
+            prog.remove();
+            out.appendChild(el(`<div style="margin:8px 0;"><div style="font-size:12.5px; font-weight:700; margin-bottom:4px;">Preview at ${fmtTime(tPrev)} — looks good? Run <b>Remove watermark</b> for the whole video.</div><img src="${url}" style="width:100%; border-radius:10px; border:1px solid #E6E8EC;"></div>`));
+            return;
+          }
+          const segName = single ? 'wm_out.mp4' : 'pl_seg_' + sg + '.mp4', txt = 'Step 4/4 · removing the watermark' + segTxt + '…';
+          const base = ['-y', '-ss', a.toFixed(3), '-t', (b - a).toFixed(3), '-i', inputName, '-i', cur, '-filter_complex', compose(false, a - sa), '-map','[vout]','-map','0:a?','-t', (b - a).toFixed(3), '-c:v','libx264','-preset', o.preset, '-crf', o.crf, ...rateArgs(o.q), '-pix_fmt','yuv420p'];
+          if(single){
+            try{ await run([...base, '-c:a','copy','-movflags','+faststart', segName], sp(0.5), sp(0.98), txt); }
+            catch(e){ await rm(segName); await run([...base, '-c:a','aac','-b:a','160k','-movflags','+faststart', segName], sp(0.5), sp(0.98), txt); }
+          } else { await run([...base, '-c:a','aac','-b:a','160k', segName], sp(0.5), sp(0.98), txt); segFiles.push(segName); }
+          await rm('pl_s0.mkv'); await rm(cur);
         }
-        if(preview){
-          await run(['-y','-ss', tPrev.toFixed(2), '-i', inputName, '-ss', (tPrev - S).toFixed(2), '-i', cur, '-filter_complex',
-            `[0:v]format=gbrp[v0];[1:v]fps=${F},format=gbrp[p0];${plateMask('v0','p0','mo')};[mo]format=rgb24[vout]`,
-            '-map','[vout]','-an','-frames:v','1','wm_prev.png'], 30, 96, 'Step 4/4 · rendering preview…');
-          const data = await ffmpeg.readFile('wm_prev.png');
-          const url = URL.createObjectURL(new Blob([data], {type:'image/png'}));
-          prog.remove();
-          out.appendChild(el(`<div style="margin:8px 0;"><div style="font-size:12.5px; font-weight:700; margin-bottom:4px;">Preview at ${fmtTime(tPrev)} — looks good? Run <b>Remove watermark</b> for the whole video.</div><img src="${url}" style="width:100%; border-radius:10px; border:1px solid #E6E8EC;"></div>`));
-          return;
-        }
-        const fc = `[0:v]format=gbrp[v0];[1:v]fps=${F},format=gbrp[p0];${plateMask('v0','p0','mo')};[mo]scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]`;
-        const base = ['-y','-i', inputName, '-i', cur, '-filter_complex', fc, '-map','[vout]','-map','0:a?','-c:v','libx264','-preset', o.preset, '-crf', o.crf, ...rateArgs(o.q), '-pix_fmt','yuv420p'];
-        try{
-          await run([...base, '-c:a','copy','-movflags','+faststart','wm_out.mp4'], 30, 96, 'Step 4/4 · removing watermark…');
-        }catch(e){
-          await rm('wm_out.mp4');
-          await run([...base, '-c:a','aac','-b:a','160k','-movflags','+faststart','wm_out.mp4'], 30, 96, 'Step 4/4 · removing watermark…');
+        if(segFiles.length){ // join the parts without re-encoding
+          prog.set(95, 'Joining the parts…');
+          await ffmpeg.writeFile('pl_list.txt', new TextEncoder().encode(segFiles.map(n=>"file '" + n + "'").join('\n') + '\n'));
+          await run(['-y', '-f', 'concat', '-safe', '0', '-i', 'pl_list.txt', '-c', 'copy', '-movflags', '+faststart', 'wm_out.mp4'], 95, 97, 'Joining the parts…');
+          for(const n of segFiles) await rm(n);
         }
         prog.set(97, 'Preparing file…');
         const data = await ffmpeg.readFile('wm_out.mp4');
@@ -12013,12 +12055,13 @@ TOOL_IMPL.videowmremove = {
         const blob = new Blob([data], {type:'video/mp4'});
         downloadBlob(blob, name);
         prog.set(100, 'Done'); prog.remove();
-        mountResult(out, `Done — ${name} (${(blob.size/1048576).toFixed(1)}MB) downloaded. This method only works where the background stays still; if a faint trace remains at a scene change, run the result through it once more.`);
+        mountResult(out, `Done — ${name} (${(blob.size/1048576).toFixed(1)}MB) downloaded. Same size as your video. This method only works where the background stays still; if a faint trace remains at a scene change, run the result through it once more.`);
         await freeInput();
       } finally {
         try{ ffmpeg.off('progress', ph); }catch(e){}
         unlog();
         for(const n of files) await rm(n);
+        for(const n of segFiles) await rm(n);
       }
     }
 
@@ -12026,26 +12069,31 @@ TOOL_IMPL.videowmremove = {
     // Put your own text or logo on a video — fixed, running across the screen, bouncing, hopping between corners, drifting or tiled over the whole picture
     // (a moving mark is much harder to crop out). The mark is drawn by the browser into a PNG (so Tamil and every other script just works, no font files),
     // and ffmpeg moves it with a time expression: x(t), y(t). The live preview uses the same formulas in JavaScript.
-    const AD = { kind:'text', text:'© My Channel', color:'#ffffff', opacity:55, size:26, bold:true, outline:true, motion:'run-lr', speed:10, vpos:'b', pos:'br', hop:3, from:'', to:'', mute:false, logo:null, quality:'same', fx:1, fy:1, kind2:'', layout:'side' };
+    // Two independent marks on one video: a TEXT watermark and a LOGO watermark (each with its own place, movement, size and opacity). Shared: time window, quality, sound.
+    const ADM = {
+      text:{ kind:'text', on:true,  text:'© My Channel', color:'#ffffff', opacity:55, size:26, bold:true, outline:true, motion:'run-lr', speed:10, hop:3, fx:1, fy:1 },
+      logo:{ kind:'logo', on:false, file:null,            opacity:90, size:14, motion:'fixed',  speed:10, hop:3, fx:1, fy:0 }
+    };
+    const AD = { from:'', to:'', mute:false, quality:'same' };
     const adErr = (c, m)=>{ const b = mountResult(c, 'Error: ' + escapeHtml(String(m))); b.style.background = '#FDEDEC'; const ic = b.querySelector('.ri'); if(ic) ic.textContent = '⚠️'; };
     async function adLoadImg(f){ const u = URL.createObjectURL(f); try{ const im = new Image(); im.src = u; await im.decode(); return im; } catch(e){ throw new Error('This picture could not be opened. Try JPG, PNG or WEBP.'); } finally{ setTimeout(()=>URL.revokeObjectURL(u), 2000); } }
-    function adMotion(t, W, H, w, h){   // same maths as the ffmpeg expressions below (all in video pixels); fx / fy = where YOU put the mark (0 = left/top … 1 = right/bottom)
-      const m = Math.round(0.02 * Math.min(W, H)), S = Math.max(1, Number(AD.speed) || 10), mod = (a, b)=>a - b * Math.floor(a / b);
-      const Y = m + AD.fy * (H - h - 2 * m);
-      switch(AD.motion){
+    function adMotion(M, t, W, H, w, h){   // same maths as the ffmpeg expressions below (all in video pixels); fx / fy = where YOU put the mark (0 = left/top … 1 = right/bottom)
+      const m = Math.round(0.02 * Math.min(W, H)), S = Math.max(1, Number(M.speed) || 10), mod = (a, b)=>a - b * Math.floor(a / b);
+      const Y = m + M.fy * (H - h - 2 * m);
+      switch(M.motion){
         case 'run-lr': return [-w + mod(t * (W + w) / S, W + w), Y];
         case 'run-rl': return [W - mod(t * (W + w) / S, W + w), Y];
         case 'bounce': return [(W - w) * Math.abs(mod(t / S, 2) - 1), (H - h) * Math.abs(mod(t / (S * 0.73), 2) - 1)];
-        case 'hop': { const k = mod(Math.floor(t / Math.max(0.5, Number(AD.hop) || 3)), 4); return [(k === 1 || k === 2) ? W - w - m : m, k >= 2 ? H - h - m : m]; }
+        case 'hop': { const k = mod(Math.floor(t / Math.max(0.5, Number(M.hop) || 3)), 4); return [(k === 1 || k === 2) ? W - w - m : m, k >= 2 ? H - h - m : m]; }
         case 'drift': return [mod(t * (W + w) / S, W + w) - w, mod(t * (H + h) / (S * 1.15), H + h) - h];
         case 'tile': return [0, 0];
-        default: return [m + AD.fx * (W - w - 2 * m), Y];
+        default: return [m + M.fx * (W - w - 2 * m), Y];
       }
     }
-    function adExpr(){                  // the same, as ffmpeg overlay expressions (W,H = video, w,h = mark)
-      const m = '(0.02*min(W,H))', S = Math.max(1, Number(AD.speed) || 10), N = Math.max(0.5, Number(AD.hop) || 3), fx = Number(AD.fx).toFixed(4), fy = Number(AD.fy).toFixed(4);
+    function adExpr(M){                  // the same, as ffmpeg overlay expressions (W,H = video, w,h = mark)
+      const m = '(0.02*min(W,H))', S = Math.max(1, Number(M.speed) || 10), N = Math.max(0.5, Number(M.hop) || 3), fx = Number(M.fx).toFixed(4), fy = Number(M.fy).toFixed(4);
       const Y = '(' + m + '+' + fy + '*(H-h-2*' + m + '))', k = 'mod(floor(t/' + N + '),4)';
-      switch(AD.motion){
+      switch(M.motion){
         case 'run-lr': return ["-w+mod(t*(W+w)/" + S + ",W+w)", Y];
         case 'run-rl': return ["W-mod(t*(W+w)/" + S + ",W+w)", Y];
         case 'bounce': return ["(W-w)*abs(mod(t/" + S + ",2)-1)", "(H-h)*abs(mod(t/" + (S * 0.73).toFixed(3) + ",2)-1)"];
@@ -12055,149 +12103,156 @@ TOOL_IMPL.videowmremove = {
         default: return ['(' + m + '+' + fx + '*(W-w-2*' + m + '))', Y];
       }
     }
-    async function adMarkCanvas(){
+    async function adMarkCanvas(M){
       const W = vw || 1280, H = vh || 720;
-      if(AD.motion === 'tile'){ // a repeating diagonal pattern over the whole picture (drawn at ≤1920 px wide and stretched to the video by ffmpeg)
-        const f = Math.min(1, 1920 / W), cw = Math.round(W * f), ch = Math.round(H * f), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
-        const txt = (AD.kind === 'logo' ? '' : (AD.text || '').trim()) || '© watermark', fs = Math.max(14, Math.round(cw * 0.034));
-        g.font = (AD.bold ? '700 ' : '500 ') + fs + 'px "Noto Sans Tamil","Noto Sans","Inter",system-ui,sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        g.translate(cw / 2, ch / 2); g.rotate(-Math.PI / 7); const sx = g.measureText(txt).width + fs * 3, sy = fs * 4.2, R = Math.hypot(cw, ch);
-        for(let y = -R, r = 0; y < R; y += sy, r++) for(let x = -R + (r % 2) * sx / 2; x < R; x += sx){ if(AD.outline){ g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = fs * 0.14; g.strokeText(txt, x, y); } g.fillStyle = AD.color; g.fillText(txt, x, y); }
-        cv.dataset.tile = '1'; return cv;
-      }
-      if(AD.kind === 'both'){ // logo + text together, side by side or stacked
-        const txt2 = (AD.text || '').trim(); if(!AD.logo || !txt2) return null;
-        const im = await adLoadImg(AD.logo), asp = im.naturalWidth / Math.max(1, im.naturalHeight), tw = Math.max(64, Math.min(W, Math.round(W * AD.size / 100)));
-        const fam2 = '"Noto Sans Tamil","Noto Sans","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', wt2 = AD.bold ? '700 ' : '500 ';
-        const m2 = document.createElement('canvas').getContext('2d'); m2.font = wt2 + '100px ' + fam2; const w100 = Math.max(1, m2.measureText(txt2).width);
-        const side = AD.layout !== 'stack'; let hm, fs2, lw, lh, cw, ch, pad;
-        if(side){ hm = tw / (asp + 0.3 + w100 * 0.0062); fs2 = 0.62 * hm; lh = hm; lw = hm * asp; pad = Math.round(hm * 0.1); cw = Math.ceil(lw + 0.3 * hm + w100 * fs2 / 100) + 2 * pad; ch = Math.ceil(hm) + 2 * pad; }
-        else { fs2 = 100 * tw / w100; lh = Math.min(fs2 * 1.7, tw / asp); lw = lh * asp; pad = Math.round(fs2 * 0.15); cw = Math.ceil(Math.max(tw, lw)) + 2 * pad; ch = Math.ceil(lh + fs2 * 0.3 + fs2 * 1.25) + 2 * pad; }
-        const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d'); g.font = wt2 + fs2 + 'px ' + fam2; g.lineJoin = 'round'; g.textBaseline = 'middle';
-        const drawText = (x, y)=>{ if(AD.outline){ g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = fs2 * 0.14; g.strokeText(txt2, x, y); } g.fillStyle = AD.color; g.fillText(txt2, x, y); };
-        if(side){ g.drawImage(im, pad, pad, lw, lh); drawText(pad + lw + 0.3 * hm, pad + hm / 2); }
-        else { g.drawImage(im, (cw - lw) / 2, pad, lw, lh); g.textAlign = 'center'; drawText(cw / 2, pad + lh + fs2 * 0.3 + fs2 * 0.62); }
-        return cv;
-      }
-      if(AD.kind === 'logo'){
-        if(!AD.logo) return null;
-        const im = await adLoadImg(AD.logo), tw = Math.max(24, Math.min(W, Math.round(W * AD.size / 100))), th = Math.max(8, Math.round(im.naturalHeight * tw / im.naturalWidth));
+      if(M.kind === 'logo'){
+        if(!M.file) return null;
+        const im = await adLoadImg(M.file), tw = Math.max(24, Math.min(W, Math.round(W * M.size / 100))), th = Math.max(8, Math.round(im.naturalHeight * tw / im.naturalWidth));
         const cv = document.createElement('canvas'); cv.width = tw; cv.height = th; cv.getContext('2d').drawImage(im, 0, 0, tw, th); return cv;
       }
-      const txt = (AD.text || '').trim(); if(!txt) return null;
-      const fam = '"Noto Sans Tamil","Noto Sans","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', wt = AD.bold ? '700 ' : '500 ';
+      if(M.motion === 'tile'){ // a repeating diagonal pattern over the whole picture (drawn at ≤1920 px wide and stretched to the video by ffmpeg)
+        const f = Math.min(1, 1920 / W), cw = Math.round(W * f), ch = Math.round(H * f), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
+        const txt = (M.text || '').trim() || '© watermark', fs = Math.max(14, Math.round(cw * 0.034));
+        g.font = (M.bold ? '700 ' : '500 ') + fs + 'px "Noto Sans Tamil","Noto Sans","Inter",system-ui,sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        g.translate(cw / 2, ch / 2); g.rotate(-Math.PI / 7); const sx = g.measureText(txt).width + fs * 3, sy = fs * 4.2, R = Math.hypot(cw, ch);
+        for(let y = -R, r = 0; y < R; y += sy, r++) for(let x = -R + (r % 2) * sx / 2; x < R; x += sx){ if(M.outline){ g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = fs * 0.14; g.strokeText(txt, x, y); } g.fillStyle = M.color; g.fillText(txt, x, y); }
+        cv.dataset.tile = '1'; return cv;
+      }
+      const txt = (M.text || '').trim(); if(!txt) return null;
+      const fam = '"Noto Sans Tamil","Noto Sans","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', wt = M.bold ? '700 ' : '500 ';
       const mg = document.createElement('canvas').getContext('2d'); mg.font = wt + '100px ' + fam;
-      const target = Math.max(48, Math.min(W, Math.round(W * AD.size / 100))), fs = Math.max(10, Math.round(100 * target / Math.max(1, mg.measureText(txt).width)));
+      const target = Math.max(48, Math.min(W, Math.round(W * M.size / 100))), fs = Math.max(10, Math.round(100 * target / Math.max(1, mg.measureText(txt).width)));
       mg.font = wt + fs + 'px ' + fam; const mt = mg.measureText(txt), pad = Math.round(fs * 0.2), asc = Math.ceil(mt.actualBoundingBoxAscent || fs * 0.9), dsc = Math.ceil(mt.actualBoundingBoxDescent || fs * 0.3);
       const cv = document.createElement('canvas'); cv.width = Math.ceil(mt.width) + 2 * pad; cv.height = asc + dsc + 2 * pad; const g = cv.getContext('2d');
       g.font = wt + fs + 'px ' + fam; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
-      if(AD.outline){ g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = fs * 0.14; g.strokeText(txt, pad, pad + asc); }
-      g.fillStyle = AD.color; g.fillText(txt, pad, pad + asc); return cv;
+      if(M.outline){ g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = fs * 0.14; g.strokeText(txt, pad, pad + asc); }
+      g.fillStyle = M.color; g.fillText(txt, pad, pad + asc); return cv;
     }
     function paintAdd(){
-      body.appendChild(el(`<div class="note"><b>Add your own watermark</b> — text (Tamil works) or a logo — and make it <b>run</b> across the video, bounce, hop between the corners, drift, or tile over the whole picture. A moving mark is much harder to crop out. Pick the look, watch the live preview, then tap <b>Add watermark</b>. Everything happens in your browser.</div>`));
+      body.appendChild(el(`<div class="note"><b>Add your own watermark</b> — a <b>text</b> watermark (Tamil works), a <b>logo</b> watermark, or <b>both on the same video</b>. Each one has its own place, size, see-through level and movement: fixed, running across the video, bouncing, hopping between the corners, drifting, or (text) tiled over the whole picture. A moving mark is much harder to crop out. Drag a mark on the preview to put it exactly where you want. Everything happens in your browser.</div>`));
       mountUploader(body, { accept:'video/*', label:'the video drag & drop or tap', sublabel:'',
         onAdd:(fl)=>{ freeInput(); file = fl[0]; regions = []; paint(); } });
       if(!file) return;
       mountFileList(body, [file], ()=>{ freeInput(); file = null; regions = []; paint(); });
       videoUrl = URL.createObjectURL(file);
+      const KEYS = ['text', 'logo'];
       const stage = el(`<div style="position:relative; line-height:0; margin:8px auto 6px; border-radius:10px; overflow:hidden; background:#000;">
           <video controls playsinline muted preload="metadata" style="width:100%; display:block;"></video>
-          <div class="wmr-adov" style="position:absolute; left:0; top:0; pointer-events:none;"></div></div>`);
+          <div class="wmr-adov" data-mk="text" style="position:absolute; left:0; top:0; pointer-events:none;"></div>
+          <div class="wmr-adov" data-mk="logo" style="position:absolute; left:0; top:0; pointer-events:none;"></div></div>`);
       body.appendChild(stage);
-      const video = stage.querySelector('video'), ov = stage.querySelector('.wmr-adov'); video.src = videoUrl;
+      const video = stage.querySelector('video'); video.src = videoUrl;
+      const ovs = { text: stage.querySelector('[data-mk=text]'), logo: stage.querySelector('[data-mk=logo]') }, cvs = { text:null, logo:null };
+      if(vh > vw) stage.style.maxWidth = '340px';
       curT = ()=>video.currentTime || 0;
-      let mk = null, raf = 0;
-      const place = ()=>{ if(!mk || !vw) return; const [x, y] = adMotion(video.currentTime || 0, vw, vh, mk.width, mk.height), tile = mk.dataset.tile === '1';
-        const drg = AD.motion === 'fixed' || AD.motion.indexOf('run') === 0; ov.style.pointerEvents = drg ? 'auto' : 'none'; ov.style.touchAction = drg ? 'none' : ''; ov.style.cursor = drg ? 'grab' : ''; ov.title = drg ? 'Drag me to the place you want' : '';
-        ov.style.left = (tile ? 0 : x / vw * 100) + '%'; ov.style.top = (tile ? 0 : y / vh * 100) + '%'; ov.style.width = (tile ? 100 : mk.width / vw * 100) + '%'; ov.style.height = tile ? '100%' : ''; };
+      let raf = 0;
+      const canDrag = M=>M.motion === 'fixed' || M.motion.indexOf('run') === 0;
+      const place = ()=>{ if(!vw) return; KEYS.forEach(k=>{ const M = ADM[k], ov = ovs[k], mk = cvs[k]; if(!M.on || !mk){ ov.style.display = 'none'; return; } ov.style.display = '';
+        const [x, y] = adMotion(M, video.currentTime || 0, vw, vh, mk.width, mk.height), tile = mk.dataset.tile === '1', drg = canDrag(M);
+        ov.style.pointerEvents = drg ? 'auto' : 'none'; ov.style.touchAction = drg ? 'none' : ''; ov.style.cursor = drg ? 'grab' : ''; ov.title = drg ? 'Drag me to the place you want' : '';
+        ov.style.left = (tile ? 0 : x / vw * 100) + '%'; ov.style.top = (tile ? 0 : y / vh * 100) + '%'; ov.style.width = (tile ? 100 : mk.width / vw * 100) + '%'; ov.style.height = tile ? '100%' : ''; }); };
       const loop = ()=>{ place(); raf = video.paused ? 0 : requestAnimationFrame(loop); };
       video.addEventListener('play', ()=>{ if(!raf) raf = requestAnimationFrame(loop); }); ['seeked', 'timeupdate', 'pause'].forEach(ev=>video.addEventListener(ev, place));
       let tm = 0;
-      const refresh = ()=>{ clearTimeout(tm); tm = setTimeout(async ()=>{ mk = await adMarkCanvas().catch(()=>null); ov.innerHTML = '';
-        if(mk){ const c = mk.cloneNode(); c.getContext('2d').drawImage(mk, 0, 0); c.dataset.tile = mk.dataset.tile || ''; c.style.cssText = 'width:100%; height:' + (mk.dataset.tile === '1' ? '100%' : 'auto') + '; display:block; opacity:' + (AD.opacity / 100) + ';'; ov.appendChild(c); } place(); lenInfo(); }, 120); };
-      // drag the mark where you want it (fixed mark: anywhere; running mark: up / down)
-      let drag = null;
-      ov.addEventListener('pointerdown', e=>{ if(!(AD.motion === 'fixed' || AD.motion.indexOf('run') === 0) || !mk) return; e.preventDefault(); const sr = stage.getBoundingClientRect(), mr = ov.getBoundingClientRect(); ov.setPointerCapture(e.pointerId); drag = { dx: e.clientX - mr.left, dy: e.clientY - mr.top, sr }; ov.style.cursor = 'grabbing'; });
-      ov.addEventListener('pointermove', e=>{ if(!drag) return; const sr = drag.sr, m = Math.round(0.02 * Math.min(vw, vh)), w = mk.width, h = mk.height;
-        const px = (e.clientX - sr.left - drag.dx) / sr.width * vw, py = (e.clientY - sr.top - drag.dy) / sr.height * vh, cl = v=>Math.min(1, Math.max(0, v));
-        if(AD.motion === 'fixed') AD.fx = Math.round(cl((px - m) / Math.max(1, vw - w - 2 * m)) * 1000) / 1000; AD.fy = Math.round(cl((py - m) / Math.max(1, vh - h - 2 * m)) * 1000) / 1000; syncPlace(); place(); });
-      ['pointerup', 'pointercancel'].forEach(ev=>ov.addEventListener(ev, ()=>{ drag = null; ov.style.cursor = ''; }));
+      const refresh = ()=>{ clearTimeout(tm); tm = setTimeout(async ()=>{
+        for(const k of KEYS){ const M = ADM[k], ov = ovs[k]; cvs[k] = M.on ? await adMarkCanvas(M).catch(()=>null) : null; ov.innerHTML = '';
+          if(cvs[k]){ const mk = cvs[k], c = mk.cloneNode(); c.getContext('2d').drawImage(mk, 0, 0); c.dataset.tile = mk.dataset.tile || ''; c.style.cssText = 'width:100%; height:' + (mk.dataset.tile === '1' ? '100%' : 'auto') + '; display:block; opacity:' + (M.opacity / 100) + ';'; ov.appendChild(c); } }
+        place(); lenInfo(); }, 120); };
+      // drag a mark where you want it (fixed mark: anywhere; running mark: up / down)
+      KEYS.forEach(k=>{ const ov = ovs[k]; let drag = null;
+        ov.addEventListener('pointerdown', e=>{ const M = ADM[k], mk = cvs[k]; if(!canDrag(M) || !mk) return; e.preventDefault(); const sr = stage.getBoundingClientRect(), mr = ov.getBoundingClientRect(); ov.setPointerCapture(e.pointerId); drag = { dx: e.clientX - mr.left, dy: e.clientY - mr.top, sr }; ov.style.cursor = 'grabbing'; });
+        ov.addEventListener('pointermove', e=>{ if(!drag) return; const M = ADM[k], mk = cvs[k], sr = drag.sr, m = Math.round(0.02 * Math.min(vw, vh)), w = mk.width, h = mk.height;
+          const px = (e.clientX - sr.left - drag.dx) / sr.width * vw, py = (e.clientY - sr.top - drag.dy) / sr.height * vh, cl = v=>Math.min(1, Math.max(0, v));
+          if(M.motion === 'fixed') M.fx = Math.round(cl((px - m) / Math.max(1, vw - w - 2 * m)) * 1000) / 1000; M.fy = Math.round(cl((py - m) / Math.max(1, vh - h - 2 * m)) * 1000) / 1000; syncPlace(k); place(); });
+        ['pointerup', 'pointercancel'].forEach(ev=>ov.addEventListener(ev, ()=>{ drag = null; ov.style.cursor = ''; })); });
       video.addEventListener('loadedmetadata', ()=>{ vw = video.videoWidth; vh = video.videoHeight; dur = video.duration || 0; refresh(); });
+      const block = (k, title)=>`<div class="wma-blk" data-blk="${k}" style="border:1px solid #E6E8EC; border-radius:12px; padding:10px; margin:8px 0 0;">
+        <label style="cursor:pointer; font-weight:800; font-size:14px;"><input type="checkbox" data-k="${k}" data-f="on"> ${title}</label>
+        <div class="wma-body" style="margin-top:8px;">
+          ${k === 'text'
+            ? `<input type="text" data-k="text" data-f="text" maxlength="80" style="width:100%; padding:9px; border:1px solid #D9DEE7; border-radius:9px; font:inherit; font-size:14px;" placeholder="Your name / channel / © text">`
+            : `<label style="display:block; margin-bottom:3px;">Logo / image (PNG with a transparent background looks best)</label><input type="file" data-k="logo" data-f="file" accept="image/*">`}
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 14px; margin-top:10px;">
+            ${k === 'text' ? `<div class="field"><label>Look</label><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><input type="color" data-k="text" data-f="color" style="width:38px; height:30px; padding:0; border:0;"><label style="cursor:pointer;"><input type="checkbox" data-k="text" data-f="bold"> Bold</label><label style="cursor:pointer;"><input type="checkbox" data-k="text" data-f="outline"> Outline</label></div></div>` : ''}
+            <div class="field"><label>Size — <span data-v="${k}.size"></span>% of the width</label><input type="range" data-k="${k}" data-f="size" min="${k === 'text' ? 6 : 4}" max="70" step="1"></div>
+            <div class="field"><label>Opacity — <span data-v="${k}.opacity"></span>%</label><input type="range" data-k="${k}" data-f="opacity" min="10" max="100" step="5"></div>
+            <div class="field"><label>Movement</label><select data-k="${k}" data-f="motion">
+              <option value="fixed">📌 Fixed in one place</option><option value="run-lr">➡️ Running left → right</option><option value="run-rl">⬅️ Running right → left</option><option value="bounce">🏀 Bouncing around</option>
+              <option value="hop">📍 Hopping between the corners</option><option value="drift">↘️ Drifting diagonally</option>${k === 'text' ? '<option value="tile">▦ Tiled over the whole video</option>' : ''}</select></div>
+            <div class="field wma-speed"><label>Speed — <span data-v="${k}.speed"></span> s to cross</label><input type="range" data-k="${k}" data-f="speed" min="3" max="40" step="1"></div>
+            <div class="field wma-hop" style="display:none;"><label>Hop every — <span data-v="${k}.hop"></span> s</label><input type="range" data-k="${k}" data-f="hop" min="1" max="15" step="1"></div>
+            <div class="field wma-vpos"><label>Lane (or drag the mark up / down on the video)</label><select data-k="${k}" data-f="vpos"><option value="0">Top</option><option value="0.5">Middle</option><option value="1">Bottom</option><option value="custom">Where I dragged it</option></select></div>
+            <div class="field wma-pos" style="display:none;"><label>Place it — or drag it anywhere on the video</label><select data-k="${k}" data-f="pos"><option value="0,0">Top left</option><option value="0.5,0">Top centre</option><option value="1,0">Top right</option><option value="0,0.5">Middle left</option><option value="0.5,0.5">Centre</option><option value="1,0.5">Middle right</option><option value="0,1">Bottom left</option><option value="0.5,1">Bottom centre</option><option value="1,1">Bottom right</option><option value="custom">Where I dragged it</option></select></div>
+          </div></div></div>`;
       const panel = el(`<div style="border:1px solid #E6E8EC; border-radius:12px; padding:10px; margin:6px 0; background:#fff; font-size:12.5px;">
-        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
-          <label style="cursor:pointer;"><input type="radio" name="wmaKind" value="text"> 🔤 Text</label>
-          <label style="cursor:pointer;"><input type="radio" name="wmaKind" value="logo"> 🖼️ Logo / image</label>
-          <label style="cursor:pointer;"><input type="radio" name="wmaKind" value="both"> 🖼️+🔤 Logo + text</label></div>
-        <div class="wma-text"><input type="text" id="wmaText" maxlength="80" style="width:100%; padding:9px; border:1px solid #D9DEE7; border-radius:9px; font:inherit; font-size:14px;" placeholder="Your name / channel / © text"></div>
-        <div class="wma-logo" style="display:none; margin-top:6px;"><label style="display:block; margin-bottom:3px;">Logo / image (PNG with a transparent background looks best)</label><input type="file" id="wmaLogo" accept="image/*"></div>
-        <div class="wma-layout" style="display:none; margin-top:6px;"><label>Logo and text<select id="wmaLayout" style="margin-left:6px;"><option value="side">side by side</option><option value="stack">logo above text</option></select></label></div>
+        <div style="color:#5b6270;">Tick <b>one or both</b>. They are added to the same video, each with its own settings.</div>
+        ${block('text', '🔤 Text watermark')}${block('logo', '🖼️ Logo watermark')}
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 14px; margin-top:10px;">
-          <div class="field"><label>Look</label><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><input type="color" id="wmaColor" style="width:38px; height:30px; padding:0; border:0;"><label style="cursor:pointer;"><input type="checkbox" id="wmaBold"> Bold</label><label style="cursor:pointer;"><input type="checkbox" id="wmaOutline"> Outline</label></div></div>
-          <div class="field"><label>Size — <span id="wmaSizeV"></span>% of the width</label><input type="range" id="wmaSize" min="6" max="70" step="1"></div>
-          <div class="field"><label>Opacity — <span id="wmaOpV"></span>%</label><input type="range" id="wmaOp" min="10" max="100" step="5"></div>
-          <div class="field"><label>Movement</label><select id="wmaMotion">
-            <option value="run-lr">➡️ Running left → right</option><option value="run-rl">⬅️ Running right → left</option><option value="bounce">🏀 Bouncing around</option>
-            <option value="hop">📍 Hopping between the corners</option><option value="drift">↘️ Drifting diagonally</option><option value="tile">▦ Tiled over the whole video</option><option value="fixed">📌 Fixed in one place</option></select></div>
-          <div class="field wma-speed"><label>Speed — <span id="wmaSpeedV"></span> s to cross</label><input type="range" id="wmaSpeed" min="3" max="40" step="1"></div>
-          <div class="field wma-hop" style="display:none;"><label>Hop every — <span id="wmaHopV"></span> s</label><input type="range" id="wmaHop" min="1" max="15" step="1"></div>
-          <div class="field wma-vpos"><label>Lane (or drag the mark up / down on the video)</label><select id="wmaVpos"><option value="0">Top</option><option value="0.5">Middle</option><option value="1">Bottom</option><option value="custom">Where I dragged it</option></select></div>
-          <div class="field wma-pos" style="display:none;"><label>Place it — or drag it anywhere on the video</label><select id="wmaPos"><option value="0,0">Top left</option><option value="0.5,0">Top centre</option><option value="1,0">Top right</option><option value="0,0.5">Middle left</option><option value="0.5,0.5">Centre</option><option value="1,0.5">Middle right</option><option value="0,1">Bottom left</option><option value="0.5,1">Bottom centre</option><option value="1,1">Bottom right</option><option value="custom">Where I dragged it</option></select></div>
           <div class="field"><label>Show only between (seconds, optional)</label><div style="display:flex; gap:6px;"><input type="number" id="wmaFrom" min="0" step="0.5" placeholder="from" style="width:50%;"><input type="number" id="wmaTo" min="0" step="0.5" placeholder="to" style="width:50%;"></div></div>
           <div class="field"><label>Quality</label><select id="wmaQuality"><option value="same">Same quality as your video — recommended</option><option value="small">Smaller file — a little softer</option><option value="fast">Fastest — quick, lower quality</option></select></div>
           <div class="field"><label>Sound</label><label style="cursor:pointer;"><input type="checkbox" id="wmaMute"> Remove the sound</label></div></div>
         <div class="wma-info" style="color:#8a8f98; margin-top:8px;"></div></div>`);
       body.appendChild(panel);
-      const $ = id=>panel.querySelector('#' + id), setV = ()=>{ $('wmaSizeV').textContent = AD.size; $('wmaOpV').textContent = AD.opacity; $('wmaSpeedV').textContent = AD.speed; $('wmaHopV').textContent = AD.hop; };
-      const showHide = ()=>{ const mo = AD.motion; panel.querySelector('.wma-speed').style.display = (mo === 'fixed' || mo === 'tile' || mo === 'hop') ? 'none' : ''; panel.querySelector('.wma-hop').style.display = mo === 'hop' ? '' : 'none';
-        panel.querySelector('.wma-vpos').style.display = (mo === 'run-lr' || mo === 'run-rl') ? '' : 'none'; panel.querySelector('.wma-pos').style.display = mo === 'fixed' ? '' : 'none';
-        panel.querySelector('.wma-text').style.display = (AD.kind === 'text' || AD.kind === 'both') ? '' : 'none'; panel.querySelector('.wma-logo').style.display = (AD.kind === 'logo' || AD.kind === 'both') ? '' : 'none';
-        panel.querySelector('.wma-layout').style.display = AD.kind === 'both' ? '' : 'none'; };
-      const syncPlace = ()=>{ const key = AD.fx + ',' + AD.fy, ps = $('wmaPos'), vs = $('wmaVpos'); ps.value = [...ps.options].some(o=>o.value === key) ? key : 'custom'; vs.value = [...vs.options].some(o=>o.value === String(AD.fy)) ? String(AD.fy) : 'custom'; };
+      const q = (k, f)=>panel.querySelector('[data-k=' + k + '][data-f=' + f + ']');
+      const setV = ()=>{ panel.querySelectorAll('[data-v]').forEach(s=>{ const [k, f] = s.dataset.v.split('.'); s.textContent = ADM[k][f]; }); };
+      const showHide = ()=>KEYS.forEach(k=>{ const M = ADM[k], b = panel.querySelector('[data-blk=' + k + ']'), mo = M.motion;
+        b.querySelector('.wma-body').style.display = M.on ? '' : 'none'; b.style.background = M.on ? '#fff' : '#FAFBFC';
+        b.querySelector('.wma-speed').style.display = (mo === 'fixed' || mo === 'tile' || mo === 'hop') ? 'none' : ''; b.querySelector('.wma-hop').style.display = mo === 'hop' ? '' : 'none';
+        b.querySelector('.wma-vpos').style.display = (mo === 'run-lr' || mo === 'run-rl') ? '' : 'none'; b.querySelector('.wma-pos').style.display = mo === 'fixed' ? '' : 'none'; });
+      const syncPlace = k=>{ const M = ADM[k], key = M.fx + ',' + M.fy, ps = q(k, 'pos'), vs = q(k, 'vpos'); ps.value = [...ps.options].some(o=>o.value === key) ? key : 'custom'; vs.value = [...vs.options].some(o=>o.value === String(M.fy)) ? String(M.fy) : 'custom'; };
       const lenInfo = ()=>{ panel.querySelector('.wma-info').textContent = vw ? 'The video is ' + vw + '×' + vh + ' and ' + fmtTime(dur) + ' long — the result keeps the same size. It is rebuilt in your browser (about ' + Math.max(1, Math.round(dur * 30 / ((AD.quality === 'fast' ? 50 : 15) * 921600 / (vw * vh)) / 60)) + ' min).' : ''; };
-      // fill the controls from AD, then listen
-      panel.querySelector('input[name=wmaKind][value=' + AD.kind + ']').checked = true; $('wmaText').value = AD.text; $('wmaColor').value = AD.color; $('wmaBold').checked = AD.bold; $('wmaOutline').checked = AD.outline;
-      $('wmaSize').value = AD.size; $('wmaOp').value = AD.opacity; $('wmaMotion').value = AD.motion; $('wmaSpeed').value = AD.speed; $('wmaHop').value = AD.hop; $('wmaLayout').value = AD.layout; syncPlace();
-      $('wmaFrom').value = AD.from; $('wmaTo').value = AD.to; $('wmaQuality').value = AD.quality; $('wmaMute').checked = AD.mute; setV(); showHide();
-      panel.addEventListener('input', e=>{ const t = e.target, id = t.id;
-        if(t.name === 'wmaKind') AD.kind = t.value; else if(id === 'wmaText') AD.text = t.value; else if(id === 'wmaColor') AD.color = t.value; else if(id === 'wmaBold') AD.bold = t.checked; else if(id === 'wmaOutline') AD.outline = t.checked;
-        else if(id === 'wmaSize') AD.size = Number(t.value); else if(id === 'wmaOp') AD.opacity = Number(t.value); else if(id === 'wmaMotion') AD.motion = t.value; else if(id === 'wmaSpeed') AD.speed = Number(t.value); else if(id === 'wmaHop') AD.hop = Number(t.value);
-        else if(id === 'wmaVpos'){ if(t.value !== 'custom') AD.fy = Number(t.value); syncPlace(); } else if(id === 'wmaPos'){ if(t.value !== 'custom'){ const [x, y] = t.value.split(',').map(Number); AD.fx = x; AD.fy = y; } syncPlace(); } else if(id === 'wmaLayout') AD.layout = t.value; else if(id === 'wmaFrom') AD.from = t.value; else if(id === 'wmaTo') AD.to = t.value; else if(id === 'wmaQuality') AD.quality = t.value; else if(id === 'wmaMute') AD.mute = t.checked;
-        else if(id === 'wmaLogo'){ AD.logo = t.files[0] || null; }
-        setV(); showHide(); refresh(); });
-      panel.addEventListener('change', e=>{ if(e.target.id === 'wmaLogo'){ AD.logo = e.target.files[0] || null; refresh(); } });
+      // fill the controls from ADM / AD, then listen
+      panel.querySelectorAll('[data-k]').forEach(c=>{ const M = ADM[c.dataset.k], f = c.dataset.f; if(f === 'file' || f === 'vpos' || f === 'pos') return; if(c.type === 'checkbox') c.checked = !!M[f]; else c.value = M[f]; });
+      KEYS.forEach(syncPlace);
+      panel.querySelector('#wmaFrom').value = AD.from; panel.querySelector('#wmaTo').value = AD.to; panel.querySelector('#wmaQuality').value = AD.quality; panel.querySelector('#wmaMute').checked = AD.mute; setV(); showHide();
+      const onEdit = e=>{ const t = e.target, k = t.dataset.k, f = t.dataset.f;
+        if(k){ const M = ADM[k];
+          if(f === 'file') M.file = t.files[0] || null; else if(t.type === 'checkbox') M[f] = t.checked;
+          else if(f === 'size' || f === 'opacity' || f === 'speed' || f === 'hop') M[f] = Number(t.value);
+          else if(f === 'vpos'){ if(t.value !== 'custom') M.fy = Number(t.value); } else if(f === 'pos'){ if(t.value !== 'custom'){ const [x, y] = t.value.split(',').map(Number); M.fx = x; M.fy = y; } }
+          else M[f] = t.value;
+          syncPlace(k);
+        } else if(t.id === 'wmaFrom') AD.from = t.value; else if(t.id === 'wmaTo') AD.to = t.value; else if(t.id === 'wmaQuality') AD.quality = t.value; else if(t.id === 'wmaMute') AD.mute = t.checked;
+        setV(); showHide(); refresh(); };
+      panel.addEventListener('input', onEdit); panel.addEventListener('change', e=>{ if(e.target.dataset && e.target.dataset.f === 'file') onEdit(e); });
       const row = el(`<div class="btn-row"><button type="button" class="btn">🏷️ Add watermark</button></div>`); body.appendChild(row);
       row.querySelector('button').addEventListener('click', doAdd);
       body.appendChild(el(`<div class="wmr-out"></div>`));
+      if(vw) refresh();
     }
     async function doAdd(){
       if(busy) return; const out = body.querySelector('.wmr-out'); out.innerHTML = ''; const prog = mountProgress(out); const logs = []; let unlog = null, ph = null, ffRef = null;
       try{
         setBusy(true);
-        if((AD.kind === 'text' || AD.kind === 'both') && !(AD.text || '').trim()) throw new Error('Type the watermark text first.');
-        if((AD.kind === 'logo' || AD.kind === 'both') && !AD.logo) throw new Error('Choose a logo image first.');
+        const act = ['text', 'logo'].filter(k=>ADM[k].on);
+        if(!act.length) throw new Error('Tick “Text watermark” or “Logo watermark” (or both) first.');
+        if(ADM.text.on && !(ADM.text.text || '').trim()) throw new Error('Type the watermark text, or untick the text watermark.');
+        if(ADM.logo.on && !ADM.logo.file) throw new Error('Choose the logo image, or untick the logo watermark.');
         if(!vw || !vh) throw new Error('Wait until the video has loaded, then try again.');
-        const mk = await adMarkCanvas(); if(!mk) throw new Error('Could not draw the watermark.');
-        const png = new Uint8Array(await new Promise(res=>mk.toBlob(b=>b.arrayBuffer().then(res), 'image/png')));
+        const marks = [];
+        for(const k of act){ const M = ADM[k], mk = await adMarkCanvas(M); if(!mk) throw new Error('Could not draw the ' + (k === 'logo' ? 'logo' : 'text') + ' watermark.');
+          marks.push({ M, tile: mk.dataset.tile === '1', name: 'wm_mark_' + k + '.png', png: new Uint8Array(await new Promise(res=>mk.toBlob(b=>b.arrayBuffer().then(res), 'image/png'))) }); }
         prog.set(3, 'Loading video engine…');
         const { ffmpeg, fetchFile } = await ensureFFmpeg(); ffRef = ffmpeg; unlog = attachLog(ffmpeg, logs);
         await ensureInput(ffmpeg, fetchFile, prog);
-        await ffmpeg.writeFile('wm_mark.png', png);
-        const [X, Y] = adExpr(), tile = mk.dataset.tile === '1';
+        for(const m of marks) await ffmpeg.writeFile(m.name, m.png);
         const en = (AD.from !== '' || AD.to !== '') ? ":enable='between(t," + (Number(AD.from) || 0) + "," + (AD.to !== '' ? Number(AD.to) : 999999) + ")'" : '';
-        const fc = '[1:v]format=rgba' + (tile ? ',scale=' + vw + ':' + vh : '') + ',colorchannelmixer=aa=' + (AD.opacity / 100).toFixed(2) + '[mk];[0:v][mk]overlay=x=\'' + X + '\':y=\'' + Y + '\':eof_action=repeat' + en + ',scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]';
+        let fc = '', cur = '0:v';
+        marks.forEach((m, i)=>{ const [X, Y] = adExpr(m.M), last = i === marks.length - 1, o = last ? '' : '[o' + i + ']';
+          fc += '[' + (i + 1) + ':v]format=rgba' + (m.tile ? ',scale=' + vw + ':' + vh : '') + ',colorchannelmixer=aa=' + (m.M.opacity / 100).toFixed(2) + '[mk' + i + '];';
+          fc += '[' + cur + '][mk' + i + ']overlay=x=\'' + X + '\':y=\'' + Y + '\':eof_action=repeat' + en + (last ? ',scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[vout]' : o + ';'); cur = 'o' + i; });
         ph = ({progress})=>{ const p = Math.min(1, Math.max(0, progress || 0)); prog.set(12 + p * 78, 'Adding the watermark… ' + Math.round(p * 100) + '%'); }; ffmpeg.on('progress', ph);
         prog.set(12, 'Adding the watermark…');
-        const base = ['-y', '-i', inputName, '-i', 'wm_mark.png', '-filter_complex', fc, '-map', '[vout]', ...(AD.mute ? [] : ['-map', '0:a?']), '-c:v', 'libx264', '-preset', QUAL[AD.quality].preset, '-crf', QUAL[AD.quality].crf, ...rateArgs(AD.quality), '-pix_fmt', 'yuv420p'];
+        const base = ['-y', '-i', inputName, ...marks.flatMap(m=>['-i', m.name]), '-filter_complex', fc, '-map', '[vout]', ...(AD.mute ? [] : ['-map', '0:a?']), '-c:v', 'libx264', '-preset', QUAL[AD.quality].preset, '-crf', QUAL[AD.quality].crf, ...rateArgs(AD.quality), '-pix_fmt', 'yuv420p'];
         try{ await ffmpeg.deleteFile('wm_out.mp4'); }catch(e){}
         let code = await ffmpeg.exec([...base, ...(AD.mute ? ['-an'] : ['-c:a', 'copy']), '-movflags', '+faststart', 'wm_out.mp4']);
         if(code !== 0 && !AD.mute){ try{ await ffmpeg.deleteFile('wm_out.mp4'); }catch(e){} code = await ffmpeg.exec([...base, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'wm_out.mp4']); }
         if(code !== 0) throw new Error('Could not process this video (' + (logs.slice(-2).join(' ').slice(0, 160) || 'unknown') + ')');
         prog.set(95, 'Preparing file…');
-        const data = await ffmpeg.readFile('wm_out.mp4'); try{ await ffmpeg.deleteFile('wm_out.mp4'); await ffmpeg.deleteFile('wm_mark.png'); }catch(e){}
+        const data = await ffmpeg.readFile('wm_out.mp4'); try{ await ffmpeg.deleteFile('wm_out.mp4'); for(const m of marks) await ffmpeg.deleteFile(m.name); }catch(e){}
         const name = file.name.replace(/\.[^.]+$/, '') + '-watermarked.mp4', blob = new Blob([data], { type:'video/mp4' });
         downloadBlob(blob, name); prog.set(100, 'Done'); prog.remove();
-        mountResult(out, 'Done — ' + name + ' (' + (blob.size / 1048576).toFixed(1) + 'MB) downloaded. Same resolution as the original.');
+        mountResult(out, 'Done — ' + name + ' (' + (blob.size / 1048576).toFixed(1) + 'MB) downloaded' + (marks.length > 1 ? ' with the logo and the text watermark.' : '.') + ' Same resolution as the original.');
       }catch(e){ prog.remove(); adErr(out, e.message || 'Something went wrong.'); }
       finally{ if(ph && ffRef){ try{ ffRef.off('progress', ph); }catch(e){} } if(unlog) unlog(); setBusy(false); }
     }
