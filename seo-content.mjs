@@ -365,6 +365,14 @@ export const SEO_EXTRA = {
     uses: ['Making a vertical 9:16 video from a landscape one', 'Square 1:1 crop for Instagram posts', 'Cutting away black bars or an unwanted corner'],
     faqs: [['Does cropping lower the quality?', 'The video is re-encoded at good quality. The picture inside the box keeps its original pixels; the output is simply smaller in size.'], ['Is my video uploaded?', 'No, everything runs in your browser.']]
   },
+  videoenhance: {
+    title: 'Video Enhancer — 360p to 720p / 1080p Free Online | PDF Tools India',
+    desc: 'Make a small, blurry video bigger and cleaner: 360p to 720p HD or 1080p. Removes blocky compression noise, enlarges and sharpens gently. Free, no signup, runs in your browser.',
+    intro: 'Turn a 360p or 480p video into 720p HD or 1080p so it looks cleaner on a big screen. The tool removes blocky compression noise, enlarges the picture with a high-quality filter and sharpens it gently. The sound and the frame rate stay the same, and your video is never uploaded.',
+    steps: ['Open Video Enhancer and choose your video.', 'Pick 720p HD or 1080p, and Natural or Sharper.', 'Press Enhance & download.'],
+    uses: ['Making an old 360p phone video look better on a TV', 'Preparing a low-resolution clip for YouTube in HD', 'Cleaning up a blocky WhatsApp-compressed video'],
+    faqs: [['Will this bring back detail that is not in the video?', 'No. No online tool can recreate detail that was never recorded. This removes compression blocks, enlarges with a high-quality filter and sharpens gently, so the picture looks cleaner and less blurry than a plain stretch — we measured a clear gain on blocky compressed clips, and small gains on others.'], ['Can it make a video 4K or 8K?', 'We stop at 1080p on purpose. From a 360p video, 4K would only be a very large file with the same detail; a plain enlarge cannot add real sharpness.'], ['Is my video uploaded? Is it free?', 'It is free and nothing is uploaded — the work happens inside your browser, so long videos take a few minutes and need a computer or a recent phone.']]
+  },
   videoresize: {
     title: 'Resize Video Online Free — 1080p, 720p, Reels, Shorts | PDF Tools India',
     desc: 'Change the size (resolution) of a video for YouTube, Shorts, Reels, Instagram or a smaller file. Free, no signup, runs in your browser.',

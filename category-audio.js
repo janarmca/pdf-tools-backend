@@ -839,6 +839,10 @@
       const body = el('<div></div>'); container.appendChild(body);
       const rate = ttsRate();
       body.innerHTML = '<div class="note">Type or paste text in <b>Tamil, English, Hindi</b> or 100+ languages → a natural AI voice (choose 👩 female or 👨 male) → download MP3 / WAV. Costs <b>' + rate + ' credits per 1,000 characters</b> — asked only when you press “AI voice file” (refunded if it fails). “Listen free” uses your phone\'s own voice and cannot be downloaded.</div>';
+      body.appendChild(el('<details open style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;font-size:13px;line-height:1.6"><summary style="cursor:pointer;font-weight:700">ℹ️ What happens when you press each button · ஒவ்வொரு button-ம் என்ன செய்யும்</summary>' +
+        '<div style="margin-top:8px"><b>🔊 Listen free</b> — <b>0 credits, no sign-in.</b> It plays at once with the voice built into your phone / browser. It <b>cannot be saved as a file</b>. Tamil sounds right only if your device has a Tamil voice (Chrome / Edge usually do):<ul style="margin:4px 0 8px 18px;padding:0"><li>Android: Settings → System → Languages → Text-to-speech output → Google → ⚙️ → Install voice data → Tamil</li><li>Windows: Settings → Time &amp; language → Speech → Add voices → Tamil</li><li>iPhone: Settings → Accessibility → Spoken Content → Voices → Tamil</li></ul></div>' +
+        '<div><b>🎙️ AI voice file</b> — a natural voice, saved as <b>MP3 / WAV</b>. You must <b>sign in</b>. It costs <b>' + rate + ' credits per 1,000 characters</b> (new accounts get 5 free credits ≈ ' + Math.floor(5 / rate * 1000) + ' characters); you are asked to confirm before anything is charged, and the credits come back if it fails. It takes a few seconds per paragraph; up to 4,000 characters per file — for a longer text, make it in parts and join them with “Join audio”.</div>' +
+        '<div style="margin-top:8px"><b>🔒 Privacy</b> — “Listen free” stays on your device. For “AI voice file” your <b>text</b> is sent to our server and to Google’s Gemini voice service to make the audio; it is not kept as a file on our side.</div></details>'));
       const ta = el('<textarea lang="ta" rows="7" maxlength="4000" style="width:100%;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:15px;line-height:1.6" placeholder="எ.கா. அனைவருக்கும் வணக்கம்! இன்று நாம் ஒரு புதிய பாடத்தைக் கற்போம்."></textarea>'); body.appendChild(ta);
       const cnt = el('<div class="note" style="margin-top:6px"></div>'); body.appendChild(cnt);
       const voiceOpts = ['👩 Female', '👨 Male'].map(function (g) { return '<optgroup label="' + g + '">' + TTS_VOICES.filter(function (v) { return v[1] === g; }).map(function (v) { return '<option value="' + v[0] + '">' + v[1].slice(0, 2) + ' ' + v[2] + '</option>'; }).join('') + '</optgroup>'; }).join('');
@@ -859,7 +863,7 @@
         speechSynthesis.cancel(); const t = ta.value.trim(); if (!t) { ta.focus(); return; }
         const u = new SpeechSynthesisUtterance(t), ta_ = /[஀-௿]/.test(t), hi = /[ऀ-ॿ]/.test(t); u.lang = ta_ ? 'ta-IN' : hi ? 'hi-IN' : 'en-IN';
         const v = speechSynthesis.getVoices().filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(u.lang.slice(0, 2)) === 0; })[0]; if (v) u.voice = v;
-        if (ta_ && !v) mountResult(body, 'Your phone has no Tamil voice installed — the free preview may sound wrong. The AI voice file reads Tamil properly.');
+        if (ta_ && !v) mountResult(body, 'Your device has no Tamil voice installed, so “Listen free” may sound wrong or stay silent. Install the Tamil voice (steps are in “What happens when you press each button” above) — or use the 🎙️ AI voice file, which reads Tamil properly.');
         u.onend = setIdle; u.onerror = setIdle;
         speaking = true; freeBtn.textContent = '⏹ Stop';
         speechSynthesis.speak(u);

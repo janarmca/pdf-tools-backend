@@ -569,6 +569,69 @@
     }
   };
 
+  /* ===================================================================== VIDEO ENHANCER (360p → 720p / 1080p) */
+  TOOL_IMPL.videoenhance = {
+    mount: function (container) {
+      ensureStyle();
+      let file = null, url = null, vw = 0, vh = 0, dur = 0, target = 720, look = 'natural';
+      const body = el('<div></div>'); container.appendChild(body);
+      const LOOKS = { natural: 'unsharp=5:5:0.5:5:5:0.0', sharper: 'unsharp=5:5:0.9:5:5:0.0' };
+      function size(short) { // the shorter side becomes 720 / 1080, the shape stays the same (a 9:16 phone video becomes 720 × 1280)
+        return vw >= vh ? { w: even(vw * short / vh), h: even(short) } : { w: even(short), h: even(vh * short / vw) };
+      }
+      function paint() {
+        body.innerHTML = '';
+        if (!file) {
+          body.appendChild(el('<div class="note">Make a small, blurry video bigger and cleaner — <b>360p → 720p HD</b> (or 1080p). Free, runs inside your browser, your video is never uploaded. The sound and the frame rate stay the same. <b>Honest note:</b> no tool can bring back detail that was never recorded; this removes blocky compression noise, enlarges with a high-quality filter and sharpens gently, so the picture looks clearly cleaner on a big screen.</div>'));
+          mountUploader(body, {
+            accept: 'video/*', label: 'Drop a video here, or tap to choose', sublabel: 'MP4, MOV, WebM, MKV — best for videos up to a few minutes',
+            onAdd: async function (fl) {
+              file = fl[0]; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(file);
+              const t = document.createElement('video'); t.preload = 'metadata'; t.src = url;
+              try { await waitMeta(t); vw = t.videoWidth; vh = t.videoHeight; dur = t.duration || 0; } catch (e) { file = null; paint(); errBox(body, e.message); return; }
+              if (Math.min(vw, vh) >= 720) target = 1080;
+              paint();
+            }
+          });
+          return;
+        }
+        mountFileList(body, [file], function () { file = null; if (url) URL.revokeObjectURL(url); url = null; paint(); });
+        body.appendChild(videoEl(url));
+        const short = Math.min(vw, vh);
+        body.appendChild(el('<div class="note">Your video: <b>' + vw + ' × ' + vh + '</b> (' + short + 'p)' + (dur ? ' · ' + Math.floor(dur / 60) + ':' + ('0' + Math.round(dur % 60)).slice(-2) + ' long' : '') + '</div>'));
+        const chips = el('<div class="filter-row" style="margin-top:12px;flex-wrap:wrap;"></div>');
+        [[720, '720p HD'], [1080, '1080p Full HD']].forEach(function (p) { chips.appendChild(el('<button class="filter-chip ' + (target === p[0] ? 'active' : '') + '" data-t="' + p[0] + '">' + p[1] + '</button>')); });
+        chips.addEventListener('click', function (e) { const b = e.target.closest('[data-t]'); if (!b) return; target = +b.getAttribute('data-t'); paint(); });
+        body.appendChild(chips);
+        const lk = el('<div class="filter-row" style="margin-top:8px;flex-wrap:wrap;"></div>');
+        [['natural', 'Natural'], ['sharper', 'Sharper']].forEach(function (p) { lk.appendChild(el('<button class="filter-chip ' + (look === p[0] ? 'active' : '') + '" data-l="' + p[0] + '">' + p[1] + '</button>')); });
+        lk.addEventListener('click', function (e) { const b = e.target.closest('[data-l]'); if (!b) return; look = b.getAttribute('data-l'); paint(); });
+        body.appendChild(lk);
+        const t = size(target), warn = short >= target ? ' — <span style="color:#C92A2A">your video is already ' + short + 'p; this size is not bigger, so little will change. Choose ' + (target === 720 ? '1080p' : 'a smaller size or use another tool') + '.</span>' : '';
+        body.appendChild(el('<div class="note" id="veOut">New size: <b>' + t.w + ' × ' + t.h + '</b> px' + warn + (file.size > 400 * 1048576 ? '<br><span style="color:#C92A2A">This file is large (' + Math.round(file.size / 1048576) + ' MB) — a browser may run out of memory. Try a shorter clip.</span>' : '') + '</div>'));
+        const row = el('<div class="btn-row"></div>'); const btn = el('<button class="btn">✨ Enhance & download</button>');
+        btn.onclick = doEnhance; row.appendChild(btn); body.appendChild(row);
+      }
+      async function doEnhance() {
+        const prog = mountProgress(body);
+        try {
+          if (file.size > 900 * 1048576) throw new Error('This file is too large for the browser (over 900 MB). Please trim it first with “Trim Video”.');
+          const t = size(target);
+          // mild clean-up of blocky compression → high-quality enlarge → gentle sharpen; frame rate and sound are kept
+          const vf = 'hqdn3d=1.2:1.2:3:3,scale=' + t.w + ':' + t.h + ':flags=lanczos+accurate_rnd,' + LOOKS[look] + ',format=yuv420p';
+          const enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+          const mk = function (i, o) { return ['-i', i, '-vf', vf, '-map', '0:v:0', '-map', '0:a?'].concat(enc, ['-c:a', 'copy', o]); };
+          const mk2 = function (i, o) { return ['-i', i, '-vf', vf, '-map', '0:v:0', '-map', '0:a?'].concat(enc, ['-c:a', 'aac', '-b:a', '160k', o]); };
+          const data = await runFfmpeg(file, { withAudio: mk, noAudio: mk2 }, 'out.mp4', prog, 'Enhancing');
+          downloadBlob(new Blob([data], { type: 'video/mp4' }), baseName(file) + '-' + target + 'p.mp4');
+          prog.set(100, 'Done'); prog.remove();
+          mountResult(body, 'Done — enhanced video (' + t.w + ' × ' + t.h + ', ' + (data.length / 1048576).toFixed(1) + ' MB) downloaded. Compare it with the original on a big screen.');
+        } catch (err) { prog.remove(); errBox(body, err.message || err); }
+      }
+      paint();
+    }
+  };
+
   /* ===================================================================== SCREEN RECORDER */
   TOOL_IMPL.screenrec = {
     mount: function (container) {
