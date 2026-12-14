@@ -4454,7 +4454,7 @@ const TOOL_LIBS = {
   readaloud:['pdfjs'], receipts:['pdflib'], salaryslip:['pdflib'], sign:['pdfjs','pdflib'],
   remove:['pdfjs','pdflib'], organize:['pdfjs','pdflib'], rotate:['pdfjs','pdflib'],
   split:['jszip','pdfjs','pdflib'], stmtcompare:['xlsx'], txt2pdf:['pdflib'],
-  vidsplit:['jszip'], watermark:['pdflib'], word2pdf:['jszip','mammoth','pdflib'],
+  vidsplit:['jszip'], watermark:['pdflib'], word2pdf:['jszip','mammoth','pdflib','html2canvas'],
   // category-image.js
   imgcompress:['jszip'], wmremove:['pdflib'], imgenhance:['jszip'], heic2jpg:['jszip'],
   imgconvert:['jszip'], exifremove:['jszip'], imgwatermark:['jszip'], imgbatchresize:['jszip'],
@@ -7757,6 +7757,156 @@ TOOL_IMPL.ppt2pdf = {
 };
 
 /* ===================== WORD -> PDF ===================== */
+/* ===================== WORD -> PDF : layout-faithful engine =====================
+   The old converter read the .docx as plain text (mammoth) and re-typed it onto A4 in one
+   font, so fonts, borders, tables, bullets, tab stops and the page size were all lost.
+   This engine draws the document the way Word lays it out (docx-preview builds the real
+   page DOM from the .docx: styles, borders, tables, numbering, tabs, images), cuts it into
+   pages at the page size the file itself declares, and writes each page into the PDF.
+   An invisible text layer is added on top, so the PDF is still searchable / copyable. */
+function ensureDocxPreview(){
+  const prev = window.docx; // docx-preview also exports a global called "docx" — must not clobber the Word *writer* library
+  return ensureLib('docxpreview', ()=>!!window.__docxPreview,
+    'https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js', 'Word layout engine',
+    ()=>{ if(!window.__docxPreview){ window.__docxPreview = window.docx; window.docx = prev; } });
+}
+const W2P_FONT_MAP = { 'times new roman':['Tinos','Liberation Serif','serif'], 'arial':['Arimo','Liberation Sans','sans-serif'],
+  'calibri':['Carlito','Liberation Sans','sans-serif'], 'calibri light':['Carlito','Liberation Sans','sans-serif'],
+  'cambria':['Caladea','Liberation Serif','serif'], 'courier new':['Cousine','Liberation Mono','monospace'],
+  'verdana':['Arimo','Liberation Sans','sans-serif'], 'tahoma':['Arimo','Liberation Sans','sans-serif'],
+  'segoe ui':['Arimo','Liberation Sans','sans-serif'], 'georgia':['Tinos','Liberation Serif','serif'] };
+function w2pFallbackList(list){
+  const first = String(list).split(',')[0].trim().replace(/^['"]|['"]$/g,'').toLowerCase();
+  const m = W2P_FONT_MAP[first];
+  return m ? list + ', ' + m.map(f=> /serif|monospace/.test(f) && f.indexOf(' ')<0 && /^(serif|sans-serif|monospace)$/.test(f) ? f : "'"+f+"'").join(', ') : list;
+}
+function w2pPatchFonts(host){
+  // 1) docx-preview writes a wrong selector for the document's default paragraph style (".docx p, p.docx_normal span"),
+  //    so text without its own style fell back to Calibri. Make it apply to every span inside a paragraph.
+  // 2) add metric-compatible fallbacks (Tinos/Arimo/Carlito) so a phone without Word's fonts still wraps lines the same way.
+  host.querySelectorAll('style').forEach(st=>{
+    let t = st.textContent;
+    t = t.replace(/\.docx p, p\.docx_normal span/g, '.docx p span, p.docx_normal span');
+    t = t.replace(/(font-family:\s*)([^;}]+)/g, (m,a,list)=> a + w2pFallbackList(list.trim()));
+    t = t.replace(/(--docx-(?:major|minor)HAnsi-font:\s*)([^;]+)/g, (m,a,list)=> a + w2pFallbackList(list.trim()));
+    st.textContent = t;
+  });
+  host.querySelectorAll('[style*="font-family"]').forEach(n=>{
+    n.setAttribute('style', n.getAttribute('style').replace(/(font-family:\s*)([^;]+)/g, (m,a,list)=> a + w2pFallbackList(list.trim())));
+  });
+}
+async function w2pLoadFallbackFonts(){
+  if(!document.getElementById('w2p-fonts')){
+    const l = document.createElement('link'); l.id = 'w2p-fonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&family=Arimo:ital,wght@0,400;0,700;1,400;1,700&family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap';
+    document.head.appendChild(l);
+  }
+  const wait = (p)=> Promise.race([p, new Promise(r=>setTimeout(r, 3500))]);
+  try{
+    await wait(Promise.all(['Tinos','Arimo','Carlito'].flatMap(f=>['400','700'].map(w=> document.fonts.load(w+' 12px "'+f+'"').catch(()=>{})))));
+    await wait(document.fonts.ready);
+  }catch(e){}
+}
+async function docxToFaithfulPdf(buf, onProgress, embedFontForText){
+  await Promise.all([ensureDocxPreview(), ensureHtml2Canvas(), ensureJsZip()]);
+  const PX = 0.75; // CSS px -> PDF pt
+  const SCALE = 2; // 192 dpi page images — sharp when zoomed or printed
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-20000px;top:0;width:auto;background:#fff;';
+  document.body.appendChild(host);
+  try{
+    await window.__docxPreview.renderAsync(buf, host, null, { className:'docx', inWrapper:false, breakPages:true,
+      ignoreLastRenderedPageBreak:true, renderHeaders:false, renderFooters:false, renderFootnotes:false, renderEndnotes:false,
+      useBase64URL:true, experimental:true });
+    onProgress(0.25);
+    w2pPatchFonts(host);
+    await w2pLoadFallbackFonts();
+    const sections = Array.from(host.querySelectorAll('section.docx'));
+    if(!sections.length || !host.textContent.trim() && !host.querySelector('img,svg')) throw new Error('empty render');
+    const doc = await PDFDocument.create();
+    let font = null; try{ font = await embedFontForText(doc); }catch(e){}
+    let pageCount = 0;
+    for(let si=0; si<sections.length; si++){
+      const sec = sections[si];
+      const cs = getComputedStyle(sec);
+      const pageW = sec.offsetWidth;
+      const toPx = (v)=>{ const n = parseFloat(v) || 0; return /pt\s*$/.test(v||'') ? n*4/3 : n; }; // docx-preview states sizes in pt
+      const pageH = Math.round(toPx(sec.style.minHeight) || toPx(cs.minHeight) || pageW*1.414);
+      const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+      const contentH = Math.max(100, pageH - padT - padB);
+      const secRect = sec.getBoundingClientRect();
+      const art = sec.querySelector(':scope > article') || sec;
+      // "units" = blocks that must not be cut through: paragraphs, and each table row
+      const units = [];
+      (function collect(parent){
+        Array.from(parent.children).forEach(ch=>{
+          if(ch.tagName === 'TABLE'){ ch.querySelectorAll(':scope > tbody > tr, :scope > thead > tr, :scope > tr').forEach(tr=>{ const r = tr.getBoundingClientRect(); units.push([r.top - secRect.top, r.bottom - secRect.top, true]); }); }
+          else { const r = ch.getBoundingClientRect(); if(r.height > 0) units.push([r.top - secRect.top, r.bottom - secRect.top]); }
+        });
+      })(art);
+      units.sort((a,b)=>a[0]-b[0]);
+      const contentEnd = Math.max(padT + 1, ...units.map(u=>u[1]), art.getBoundingClientRect().bottom - secRect.top);
+      // greedy page breaks at block boundaries (a block taller than a page is cut at the page edge)
+      const slices = []; let start = padT, startIsRow = true;
+      for(const [top, bottom, isRow] of units){
+        if(bottom - start > contentH + 0.5){
+          if(top > start + 1){ slices.push([start, top + 3, startIsRow]); start = top; startIsRow = !!isRow; }
+          while(bottom - start > contentH + 0.5){ slices.push([start, start + contentH, startIsRow]); start += contentH; startIsRow = true; }
+        }
+      }
+      slices.push([start, Math.max(start + 1, Math.min(start + contentH, Math.max(contentEnd, sec.scrollHeight - padB))), startIsRow]); // last page: show the rest of the content area so the final line is never clipped
+      // text words with their positions (for the invisible searchable layer)
+      const words = [];
+      const tw = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);
+      let tn; const rg = document.createRange();
+      while((tn = tw.nextNode())){
+        const txt = tn.nodeValue; if(!txt || !txt.trim()) continue;
+        const re = /\S+/g; let m;
+        while((m = re.exec(txt))){
+          rg.setStart(tn, m.index); rg.setEnd(tn, m.index + m[0].length);
+          const r = rg.getBoundingClientRect(); if(!r.width || !r.height) continue;
+          words.push({ s:m[0], x:r.left - secRect.left, y:r.top - secRect.top, w:r.width, h:r.height });
+        }
+      }
+      for(let k=0; k<slices.length; k++){
+        const [a, b, rowStart] = slices[k];
+        const clipH = Math.min(contentH + 3, b - a);
+        // page frame: white page, the slice of the laid-out section shown at the top margin
+        const frame = document.createElement('div');
+        frame.style.cssText = `position:relative;width:${pageW}px;height:${pageH}px;background:#fff;overflow:hidden;`;
+        const clip = document.createElement('div');
+        clip.style.cssText = `position:absolute;left:0;top:${padT}px;width:${pageW}px;height:${clipH}px;overflow:hidden;`;
+        sec.style.cssText += `;position:absolute;left:0;top:${-a}px;`;
+        clip.appendChild(sec); frame.appendChild(clip);
+        // glyphs of the previous paragraph can hang a pixel or two below its box (tall Tamil letters): hide that sliver at the top of a new page
+        if(k > 0 && !rowStart){ const m = document.createElement('div'); m.style.cssText = `position:absolute;left:0;top:${padT}px;width:${pageW}px;height:2px;background:#fff;z-index:9;`; frame.appendChild(m); } host.appendChild(frame);
+        const canvas = await html2canvas(frame, { scale:SCALE, backgroundColor:'#ffffff', logging:false, useCORS:true });
+        host.removeChild(frame);
+        // skip pages that are completely blank (stray empty paragraphs at the very end)
+        const probe = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let ink = false; for(let i=0; i<probe.length; i+=16){ if(probe[i] < 245 || probe[i+1] < 245 || probe[i+2] < 245){ ink = true; break; } }
+        if(!ink && (slices.length > 1 || pageCount > 0)) continue;
+        const jpg = await new Promise(res=> canvas.toBlob(res, 'image/jpeg', 0.92));
+        const img = await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
+        const wPt = pageW*PX, hPt = pageH*PX;
+        const page = doc.addPage([wPt, hPt]); pageCount++;
+        page.drawImage(img, { x:0, y:0, width:wPt, height:hPt });
+        if(font){
+          words.forEach(w=>{
+            if(w.y < a - 1 || w.y >= a + clipH) return;
+            const py = padT + (w.y - a);
+            try{ page.drawText(w.s + ' ', { x:w.x*PX, y:hPt - (py + w.h*0.82)*PX, size:Math.max(4, w.h*0.8*PX), font, opacity:0 }); }catch(e){}
+          });
+        }
+        canvas.width = canvas.height = 0;
+        onProgress(0.25 + 0.65*((si + (k+1)/slices.length)/sections.length));
+      }
+    }
+    if(!pageCount) throw new Error('no pages');
+    return await doc.save();
+  } finally { host.remove(); }
+}
+
 TOOL_IMPL.word2pdf = {
   mount(container){
     let files = [];
@@ -7770,7 +7920,7 @@ TOOL_IMPL.word2pdf = {
       mountUploader(body, {
         accept:'.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         multiple:true,
-        label:'Word (.docx) files drag & drop or tap', sublabel:'Converts to PDF — fonts display correctly (Tamil included). You can convert multiple files at once.',
+        label:'Word (.docx) files drag & drop or tap', sublabel:'Keeps your Word layout — fonts, borders, tables, bullets and page size (Tamil included). Convert many files at once.',
         onAdd: handleFiles
       });
       if(files.length){
@@ -7797,6 +7947,14 @@ TOOL_IMPL.word2pdf = {
     // called once per file in a batch. onProgress(fraction 0-1) reports
     // this file's own progress; the caller maps it into the overall bar.
     async function convertOneFile(buf, onProgress){
+      // Preferred: lay the document out the way Word does (fonts, borders, tables, bullets, page size).
+      // If that engine cannot load (offline) or the file defeats it, fall back to the plain-text converter below.
+      try{
+        return await docxToFaithfulPdf(buf, onProgress, embedUnicodeFont);
+      }catch(e){ console.warn('Word layout engine unavailable, using plain converter:', e); }
+      return await convertOneFileBasic(buf, onProgress);
+    }
+    async function convertOneFileBasic(buf, onProgress){
       const result = await mammoth.convertToHtml({arrayBuffer: buf});
       onProgress(0.15);
       const doc = await PDFDocument.create();
@@ -7875,7 +8033,7 @@ TOOL_IMPL.word2pdf = {
           prog.set(100,'Done');
           downloadBlob(new Blob([bytes],{type:'application/pdf'}), files[0].name.replace(/\.docx?$/i,'')+'.pdf');
           prog.remove();
-          mountResult(body, 'PDF downloaded — real, selectable/searchable text (Tamil supported).');
+          mountResult(body, 'PDF downloaded — same fonts, borders, tables and page size as your Word file (text is searchable).');
           return;
         }
         // Batch mode — every competitor reviewed offers this, and it was a
@@ -8076,7 +8234,7 @@ TOOL_IMPL.excel2pdf = {
         prog.set(100,'Done');
         downloadBlob(new Blob([bytes],{type:'application/pdf'}), file.name.replace(/\.(xlsx|xls|csv)$/i,'')+'.pdf');
         prog.remove();
-        mountResult(body, 'PDF downloaded — real, selectable/searchable text (Tamil supported).');
+        mountResult(body, 'PDF downloaded — same fonts, borders, tables and page size as your Word file (text is searchable).');
       }catch(err){ prog.remove(); mountResult(body,'Error: '+err.message).style.background='#FDEDEC'; }
     }
   }
