@@ -462,6 +462,12 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 ## UPDATE_77 — clean printed PDFs (24 Oct)
 - Resume Builder "⬇ PDF" (window.print) printed the site footer (support e-mail, Contact · Privacy …). Print CSS now hides everything outside `.app` in Resume_build.html, and `.site-trust` is hidden in print on tn-rent-agreement, tn-sale-deed and health-check too. Checked by printing the sample resume to PDF in headless Chromium: no site text left. Resume PDFs never carried a watermark.
 
+## UPDATE_94 — Word → PDF: boxed headings drawn as ONE box like Word (Claude)
+- Owner checked the live UPDATE_93 output against iLovePDF: layout, fonts, Letter size were right, but a bordered heading showed two stacked boxes (an empty bordered paragraph + the heading). Word merges consecutive paragraphs with identical borders into one box; docx-preview does not.
+- `w2pMergeBorders(sec)` (next to `docxToFaithfulPdf`) removes the touching borders and moves the paragraph spacing inside the box (indents within 8 px count as equal; all paragraphs are measured before any is changed so chains of 3 merge). Tested on the owner's resume.docx and a multi-page Tamil/table/landscape file (4 pages, unchanged).
+- Known: the ❖ bullet is the real Wingdings character of the file (iLovePDF showed a hand symbol, ours is the faithful one). Pages are cut by our own paginator, so a page may break a line earlier/later than Word (resume: 2 pages here, 3 in Word).
+- `sw.js` → v131.
+
 ## UPDATE_93 — Word → PDF keeps the Word layout (Claude)
 - Problem (owner's comparison with iLovePDF): `word2pdf` read the .docx as plain text (mammoth) and re-typed it on A4 in Noto Sans Tamil, so fonts, borders, tables, bullets, tab stops and the page size were lost (3 Letter pages became 2 A4 pages).
 - Now `docxToFaithfulPdf()` (in `index.source.html`, just above `TOOL_IMPL.word2pdf`): docx-preview@0.3.7 (jsDelivr, loaded on demand by `ensureDocxPreview`) builds the real page DOM; the page is cut at block / table-row boundaries at the page size the .docx declares; each page is rendered with html2canvas (scale 2) into a JPEG; an invisible text layer (opacity 0, Unicode font) keeps the PDF searchable. The old plain converter stays as `convertOneFileBasic` — used automatically if the engine cannot load (offline) or throws.

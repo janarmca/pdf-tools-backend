@@ -7807,6 +7807,25 @@ async function w2pLoadFallbackFonts(){
     await wait(document.fonts.ready);
   }catch(e){}
 }
+function w2pMergeBorders(sec){
+  // Word draws ONE box around consecutive paragraphs that have identical borders (e.g. an empty bordered line followed by a
+  // heading line); docx-preview draws a separate box for each. Join them: drop the touching borders and keep the gap inside the box.
+  const bdr = (cs)=> ['Top','Right','Bottom','Left'].map(s=> cs['border'+s+'Width']+'|'+cs['border'+s+'Style']+'|'+cs['border'+s+'Color']).join('/');
+  const geo = (cs)=> [cs.marginLeft, cs.paddingLeft, cs.paddingRight, cs.marginRight, cs.width].map(v=> parseFloat(v) || 0);
+  const has = (cs)=> ['Top','Right','Bottom','Left'].some(s=> parseFloat(cs['border'+s+'Width']) > 0 && cs['border'+s+'Style'] !== 'none');
+  sec.querySelectorAll('article').forEach(art=>{
+    const kids = Array.from(art.children);
+    // measure everything first, so that changing one paragraph does not change how its neighbour is compared
+    const info = kids.map(el=>{ if(el.tagName !== 'P') return null; const c = getComputedStyle(el);
+      return { has:has(c), bdr:bdr(c), geo:geo(c), pt:parseFloat(c.paddingTop) || 0, pb:parseFloat(c.paddingBottom) || 0, mt:parseFloat(c.marginTop) || 0, mb:parseFloat(c.marginBottom) || 0 }; });
+    for(let i=0; i<kids.length-1; i++){
+      const A = info[i], B = info[i+1];
+      if(!A || !B || !A.has || A.bdr !== B.bdr || !A.geo.every((v, n)=> Math.abs(v - B.geo[n]) <= 8)) continue; // indents within a few px count as equal
+      kids[i].style.borderBottom = 'none'; kids[i].style.marginBottom = '0px'; kids[i].style.paddingBottom = (A.pb + A.mb) + 'px';
+      kids[i+1].style.borderTop = 'none'; kids[i+1].style.marginTop = '0px'; kids[i+1].style.paddingTop = (B.pt + B.mt) + 'px';
+    }
+  });
+}
 async function docxToFaithfulPdf(buf, onProgress, embedFontForText){
   await Promise.all([ensureDocxPreview(), ensureHtml2Canvas(), ensureJsZip()]);
   const PX = 0.75; // CSS px -> PDF pt
@@ -7821,6 +7840,7 @@ async function docxToFaithfulPdf(buf, onProgress, embedFontForText){
     onProgress(0.25);
     w2pPatchFonts(host);
     await w2pLoadFallbackFonts();
+    host.querySelectorAll("section.docx").forEach(w2pMergeBorders);
     const sections = Array.from(host.querySelectorAll('section.docx'));
     if(!sections.length || !host.textContent.trim() && !host.querySelector('img,svg')) throw new Error('empty render');
     const doc = await PDFDocument.create();
