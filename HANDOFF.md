@@ -637,3 +637,7 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 ## UPDATE_99 — switch for the daily picture post (17 Dec 2026)
 - The owner does not want the daily poster/picture post for now (the Reel/Short job stays). `cloudflare/src/promo.js`: new `promo_settings.poster` ('off' = the Worker cron skips with `poster off`; `/promo/run` from the admin page still works). `POST /cfapi/promo/poster {on:false|true}` (admins only) and `/promo/status` shows `poster`. `promo_settings.enabled = 'off'` still stops EVERYTHING including the GitHub Reel job, so do not use that one for this.
 - The row `poster = 'off'` was written to D1 on 17 Dec; it takes effect once this Worker version is deployed (push to `cloudflare/**` deploys it).
+
+## UPDATE_100 — Reels to YouTube only (17 Dec 2026)
+- Owner decision: the daily Reel/Short goes to YouTube only; nothing to Facebook or Instagram. `promo-youtube.mjs` skips the Facebook/Instagram Reel step when `promo_settings.meta_reels = 'off'` (row written to D1 on 17 Dec). Set it to `on` (or delete the row) to post there again. The Worker's daily picture post is switched off separately (`poster`, UPDATE_99). The Meta secrets/tokens were left untouched.
+- Heads-up: the "What's new" Shorts follow the same switch (YouTube only).
