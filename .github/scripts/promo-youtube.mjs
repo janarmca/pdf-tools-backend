@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CATALOG } from '../../cloudflare/src/promo-catalog.js';
-import { buildPlan, makeAnimVideo } from './promo-anim.mjs';
+import { buildPlan, makeAnimVideo, pick, istDay } from './promo-anim.mjs';
+import { pickFact, validateFacts, buildInfoPlan, buildInfoCaptions } from './promo-info.mjs';
 import { buildCaptions } from './promo-tags.mjs';
 import { fetchTrends, chooseTool } from './promo-brain.mjs';
 import { loadNews, validateNews, pendingNews, newsTool, buildNewsPlan, buildNewsCaptions } from './promo-news.mjs';
@@ -138,7 +139,7 @@ async function accessToken(refresh) {
 async function upload(token, file, t, text, capOverride) {
   const cap = capOverride || buildCaptions(t);
   const meta = {
-    snippet: { title: (capOverride ? `🆕 ${t.name} — PDF Tools India #Shorts` : `${t.ta ? t.ta + ' | ' : ''}${t.name} — ${t.paid ? 'Online Tool' : 'Free Online Tool'} #Shorts`).slice(0, 100), categoryId: '27', defaultLanguage: 'ta',
+    snippet: { title: (capOverride?.title || capOverride ? (capOverride.title || `🆕 ${t.name} — PDF Tools India #Shorts`) : `${t.ta ? t.ta + ' | ' : ''}${t.name} — ${t.paid ? 'Online Tool' : 'Free Online Tool'} #Shorts`).slice(0, 100), categoryId: '27', defaultLanguage: 'ta',
       description: cap.youtube, tags: cap.youtubeTags },
     status: { privacyStatus: process.env.PRIVACY === 'private' ? 'private' : 'public', selfDeclaredMadeForKids: false },
   };
@@ -175,7 +176,14 @@ const main = async () => {
     news = pendingNews(items, { sentIds, newsSentLast24h: recent, force: process.env.NEWS || '' });
     if (process.env.NEWS && !news) throw new Error('No news entry with id ' + process.env.NEWS);
   }
+  // "Did you know?" days: one true fact + how to do it with the matching tool (promo-info.mjs). A pending news item still goes first.
+  let fact = null;
+  if (!news && process.env.ANIM !== '0' && !(process.env.TOOL && !process.env.FACT) && (process.env.FACT || (process.env.STORY || pick(istDay()).story) === 'info')) {
+    const badFacts = validateFacts(CATALOG); if (badFacts.length) throw new Error('promo-info.mjs: ' + badFacts.join('; '));
+    fact = pickFact(istDay(), process.env.FACT || '');
+  }
   if (news) { t = newsTool(news); console.log('News Short:', news.id); }
+  else if (fact) { t = CATALOG.find((x) => x.id === fact.tool); console.log('Fact Short:', fact.id, '->', t.id); }
   else if (process.env.TOOL) t = CATALOG.find((x) => x.id === process.env.TOOL);
   else {
     const history = await sql("select tool_id, created_at from promo_posts where platform in ('youtube','instagram','facebook') and status = 'sent' order by id desc limit 60").catch(() => []);
@@ -189,11 +197,12 @@ const main = async () => {
   const newsCap = news ? buildNewsCaptions(news) : null;
   console.log('Tool:', t.id);
   // Animated funny story (a different one each day, made by code only). If anything in it fails the old still slide is used, so a Short is always made.
-  let plan = news ? buildNewsPlan(news) : process.env.ANIM === '0' ? null : buildPlan(t, undefined, { story: process.env.STORY });
+  const infoCap = fact ? buildInfoCaptions(fact, t) : null;
+  let plan = news ? buildNewsPlan(news) : fact ? buildInfoPlan(fact, t) : process.env.ANIM === '0' ? null : buildPlan(t, undefined, { story: process.env.STORY });
   let voice = await makeVoice(plan ? animSpeech(plan.lines) : speechText(t));
   let secs, kind = 'still slide';
   if (plan) {
-    try { secs = await makeAnimVideo(plan, voice, FONT_FACE); kind = 'animated ' + (news ? 'news Short' : 'story "' + plan.cfg.story + '"'); }
+    try { secs = await makeAnimVideo(plan, voice, FONT_FACE); kind = 'animated ' + (news ? 'news Short' : fact ? 'fact Short "' + fact.id + '"' : 'story "' + plan.cfg.story + '"'); }
     catch (e) { console.log('Animation failed, using the still slide instead:', String(e.message).slice(0, 300)); plan = null; voice = await makeVoice(speechText(t)); }
   }
   if (!plan) {
@@ -202,7 +211,7 @@ const main = async () => {
     execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1080,2100', '--virtual-time-budget=8000', `--screenshot=${process.cwd()}/slide.png`, `file://${process.cwd()}/slide.html`], { stdio: 'inherit' });
     secs = makeVideo(voice);
   }
-  const cap = newsCap || buildCaptions(t);
+  const cap = newsCap || infoCap || buildCaptions(t);
   const hot = why?.trend ? `🔥 இப்போ trending: ${why.trend}\n\n` : '';
   fs.writeFileSync('social-captions.txt', `=== INSTAGRAM (Reel caption) ===\n${hot}${cap.instagram}\n\n=== FACEBOOK (Reel/post caption) ===\n${hot}${cap.facebook}\n\n=== YOUTUBE (description) ===\n${cap.youtube}\n\nBrain: ${why ? why.reason : 'forced tool'}\n`);
   console.log('Video', secs + 's', kind, voice ? 'with Tamil voice' : 'silent');
@@ -210,7 +219,7 @@ const main = async () => {
   let failed = null;
   if (refresh) {
     try {
-      const v = await upload(await accessToken(refresh), 'short.mp4', t, post?.text, newsCap);
+      const v = await upload(await accessToken(refresh), 'short.mp4', t, post?.text, newsCap || infoCap);
       await log(t.id, 'sent', v.id, v.status?.privacyStatus === 'private' ? 'uploaded as private (YouTube API audit needed for public)' : (voice ? null : 'uploaded WITHOUT voice (Tamil voice service unreachable)'));
       console.log('Uploaded https://youtube.com/shorts/' + v.id, v.status?.privacyStatus);
     } catch (e) { await log(t.id, 'failed', null, String(e.message).slice(0, 300)).catch(() => {}); failed = e; console.log('YouTube failed:', e.message); }

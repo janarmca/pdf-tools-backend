@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const NOM = 16.8; // nominal story length in seconds (stretched to fit the voice)
 // Reach-first rotation: three funny cartoon stories + the fast 'tip' hack format (every other day).
-export const STORIES = ['reject', 'tip', 'queue', 'tip', 'beard', 'tip'];
+export const STORIES = ['info', 'info', 'info', 'reject', 'info', 'info', 'info', 'queue'];
 export const LEGACY_STORIES = [];
 export const PALETTES = [['#5B3A9E', '#2A2160', '#14182b'], ['#0F766E', '#134E4A', '#0b1f24'], ['#B45309', '#7C2D12', '#1c1210'], ['#1D4ED8', '#1E3A8A', '#0b1230'], ['#BE185D', '#701A75', '#1a0f24']];
 export const LOOKS = [{ skin: '#F2C29B', hair: '#1b1b1b', shirt: '#3B82F6' }, { skin: '#D9A074', hair: '#3b2314', shirt: '#10B981' }, { skin: '#B9774E', hair: '#111111', shirt: '#F59E0B' }, { skin: '#F5CDA8', hair: '#5a3a1e', shirt: '#EC4899' }];
@@ -38,7 +38,8 @@ export function pick(day, force = {}) {
 
 // Builds everything the page and the voice need. `lines` are the spoken sentences (raw — promo-youtube.mjs spells abbreviations for the voice).
 export function buildPlan(t, day = istDay(), force = {}) {
-  const { story, palette, look } = pick(day, force);
+  let { story, palette, look } = pick(day, force);
+  if (story === 'info') story = 'tip'; // the fact Reel is built by promo-info.mjs; this plain builder has no fact, so it shows the tip format instead
   const cat = { ...(CAT[t.cat] || CAT.pdf), ...(DEMO[t.id] || {}) };
   const nm = String(t.name || '').length <= 16 ? t.name : 'இந்த tool'; // long names would not fit the big hook line
   const ta = t.ta || t.name, paid = !!t.paid;
@@ -73,6 +74,7 @@ export function buildPlan(t, day = istDay(), force = {}) {
 const COMMON = [['whoosh', 5.5], ['ting', 7.3], ['ting', 8.05], ['ting', 8.8], ['ting', 9.55], ['chime', 10.6]];
 export const SFX_CUES = {
   news: [['whoosh', 0.3], ['chime', 1.0], ['ting', 5.4], ['ting', 7.6], ['ting', 9.8], ['whoosh', 12.9], ['chime', 13.6]],
+  info: [['whoosh', 1.9], ['chime', 2.6], ['whoosh', 7.7], ['ting', 9.7], ['ting', 11.3], ['ting', 12.9], ['chime', 13.4], ['chime', 14.4]],
   tip: [['whoosh', 1.7], ['ting', 4.8], ['ting', 6.55], ['tick', 7.4], ['tick', 7.9], ['chime', 8.7]],
   reject: [['bonk', 2.4], ['sad', 3.2], ...COMMON],
   queue: [['pop', 2.4], ['pop', 2.62], ['pop', 2.84], ['pop', 3.06], ['sad', 3.4], ...COMMON],
@@ -119,7 +121,7 @@ export const pageHtml = (cfg, fontFace) => `<!doctype html><meta charset="utf-8"
 .pill{width:660px;text-align:center;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);border-radius:999px;padding:16px 34px;font-weight:800;font-size:44px;white-space:nowrap}
 .cta{background:#FFD54A;color:#14182b;font:900 76px/1 'Inter',sans-serif;border-radius:999px;padding:34px 56px;white-space:nowrap;box-shadow:0 12px 0 rgba(0,0,0,.3)}
 .conf{width:26px;height:44px;border-radius:5px}</style>
-<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
+<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
 
 // Renders every frame (30 fps) to frames/ ; returns the number of frames.
 export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = null) {
