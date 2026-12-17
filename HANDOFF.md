@@ -462,6 +462,20 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 ## UPDATE_77 — clean printed PDFs (24 Oct)
 - Resume Builder "⬇ PDF" (window.print) printed the site footer (support e-mail, Contact · Privacy …). Print CSS now hides everything outside `.app` in Resume_build.html, and `.site-trust` is hidden in print on tn-rent-agreement, tn-sale-deed and health-check too. Checked by printing the sample resume to PDF in headless Chromium: no site text left. Resume PDFs never carried a watermark.
 
+## UPDATE_96 — Video Enhancer: "🚀 AI — maximum quality" mode (Claude)
+- Owner asked for maximum quality like vmake.ai, free, on mobile + desktop. Researched open source: **Real-ESRGAN realesr-general-x4v3** (BSD-3, SRVGGNetCompact, 2.4 MB fp16 / 4.9 MB fp32 ONNX) run with **ONNX Runtime Web 1.20.1 on WebGPU**, decode/encode with **mediabunny 1.65.2** (WebCodecs). Pipeline adapted from flreey/webgpu-video-upscaler (MIT). Zero server cost, video never uploaded.
+- Files: `libs/ai-upscale.worker.js` (esbuild bundle of the worker, ~1 MB; build source was `src/worker.js` — ORT's 22 MB `.wasm` is fetched from jsDelivr `onnxruntime-web@1.20.1/dist/` at run time), `libs/models/general-x4v3.fp16.onnx` + `.fp32.onnx`, `libs/ai-upscale.LICENSE.txt`. UI + worker control in `category-video.js` (`TOOL_IMPL.videoenhance`, function `doAi`).
+- UI: mode chips "🚀 AI" / "⚡ Fast". AI is the default only when `navigator.gpu` has an adapter AND the source short side ≤ 720 px (≤ 540 px on phones: the AI runs on every input pixel). Buttons "▶ Try first 3 seconds" (measures speed + quality) and "🚀 Enhance full video", live "frame N of M · about X left", Cancel. No WebGPU → Fast mode stays default and AI explains why. Sizes 720p / 1080p / 2K / 4K (AI always does 4× then the canvas scales to the chosen size). Output H.264 MP4 (falls back to VP9 mp4/webm if the browser cannot encode H.264), audio kept.
+- Measured (real tool, minified page, headless Chromium with SwiftShader software WebGPU, fp32): 96×54 clip → 1280×720 H.264, works; 22 s per tiny frame because it is software GPU — NOT representative. Published numbers on a real M2 Max: ~0.2 s/frame for 360p input (fp16). Real phone / laptop GPU speed and quality were NOT tested here — owner to test.
+- Quality evidence: Real-ESRGAN vs Lanczos on 4 photos (4× smaller + JPEG): visibly sharper eyes / edges; PSNR is equal or lower (GAN output) — **do not judge it by PSNR** (this corrects the UPDATE_92 note that "ESRGAN gives no gain": that was measured by PSNR/SSIM on a weak model).
+- Limits: heavy on memory for big inputs; ≥ 720p sources use Fast mode; smooths skin texture; cannot restore detail that never existed; fp32 GPUs (no `shader-f16`) are ~5× slower. `sw.js` → v133, `loadCategoryScript` ?v= → 20261215c. promo-news entry `video-enhancer-ai`.
+
+## UPDATE_95 — Video Enhancer: 2K and 4K outputs (Claude)
+- Owner asked for "best result for 2K and 4K" like vmake.ai. vmake runs AI models on paid cloud GPUs; this site has no GPU and keeps everything in the browser, and earlier measurements (UPDATE_92) showed ESRGAN gives no measurable gain over the filter chain on CPU. So the free path stays: hqdn3d → Lanczos → unsharp, now with **2K (1440p)** and **4K (2160p)** chips in `category-video.js` (`TOOL_IMPL.videoenhance`). crf 20 for ≥1440p.
+- The tool states plainly that a 4K file from a low-resolution video is cleaner/sharper but not real 4K, and shows a time/size warning for 2K/4K (estimates from the measured speed: 720p→2K ≈ 5 s per video-second, →4K ≈ 15 s per video-second on a 2-core test machine; phones are slower). Advice in the tool: clips up to ~20 s for 4K.
+- Tested through the real tool (minified page): 1280×720 3 s clip → 2560×1440 (26 s, 5.1 MB) and 3840×2160 (55 s, 9.3 MB), 24 fps and 72 frames kept, audio kept. Longer / phone runs not tested (ffmpeg.wasm memory limit ≈ 2 GB).
+- `loadCategoryScript` ?v= → 20261215a; `sw.js` → v132.
+
 ## UPDATE_94 — Word → PDF: boxed headings drawn as ONE box like Word (Claude)
 - Owner checked the live UPDATE_93 output against iLovePDF: layout, fonts, Letter size were right, but a bordered heading showed two stacked boxes (an empty bordered paragraph + the heading). Word merges consecutive paragraphs with identical borders into one box; docx-preview does not.
 - `w2pMergeBorders(sec)` (next to `docxToFaithfulPdf`) removes the touching borders and moves the paragraph spacing inside the box (indents within 8 px count as equal; all paragraphs are measured before any is changed so chains of 3 merge). Tested on the owner's resume.docx and a multi-page Tamil/table/landscape file (4 pages, unchanged).
@@ -602,3 +616,20 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
   - [x] No lingering git conflicts.
   - [x] All commands and builds run clean (`npm run build` / `compile_applet` succeeds).
   - [x] Increment `UPDATE_79` for any subsequent task.
+
+
+## UPDATE_97 — branded daily posters (16 Dec 2026)
+- Why: the daily Facebook/Instagram/Telegram post used a 400x400 stock photo with no text, and 97 of 226 tools had no picture at all (Instagram needs a picture, so it logged `skipped`; Facebook posted text only).
+- `.github/scripts/make-posters.mjs` renders one 1080x1350 (4:5) poster per tool to `images/posters/<id>.jpg`: tool photo or big icon, Tamil title, English name, one-line Tamil description, "Login வேண்டாம் / Phone-லேயே / பாதுகாப்பு", big pdftoolsindia.com button. Uses `fonts/` (Tamil) + playwright; takes 15 s for all tools. Run `node .github/scripts/make-posters.mjs [id ...]` after adding a tool, then `node generate-promo-catalog.mjs`.
+- `generate-promo-catalog.mjs` now prefers `images/posters/<id>.jpg`, falls back to `images/tools/<id>.jpg`. All 228 tools have a picture, so Instagram no longer skips.
+- The Worker is unchanged (it posts `t.img`). Upload the posters BEFORE `cloudflare/src/promo-catalog.js`, otherwise the first post points to a missing image.
+- The YouTube Short / Reel workflow (`promo-youtube.yml`) was disabled by the owner on 16 Dec because the poster style was poor; `yt_last_run` stops at 25 Nov. Re-enabling is a separate decision.
+
+## UPDATE_98 — daily "Did you know?" Reel (17 Dec 2026)
+- Why: the owner wants one attractive Reel/Short per day with ONE useful fact plus how to do it with a pdftoolsindia tool, on Instagram, Facebook and YouTube.
+- New story `info` (scene `.github/scripts/anim/info.js`, data + plan + captions `.github/scripts/promo-info.mjs`): hook "இது தெரியுமா?" → fact card + big tool icon → "do it in <tool>" with 3 steps → pdftoolsindia.com + follow. Same voice/sfx/render pipeline as the other Shorts (1080x1920, ~17-30 s depending on the voice).
+- `STORIES` rotation is now info on 6 of 8 days (the funny `reject` and `queue` stories stay once each); `pick()` decides the story, and on an info day `promo-youtube.mjs` takes the tool from the fact (`pickFact`, one new fact every 3 days of the IST day number so the same fact is not posted three times in a row; env `FACT=<id>` forces one, `STORY=info` forces the format). A pending "what's new" item (promo-news.json) still goes first.
+- 25 facts, each tied to an existing tool. RULE: only stable, verifiable facts (formats, formulas, standards); no prices, deadlines or rules that change by year. `node tests/promo-info.test.mjs` checks every fact points at a real catalog tool, hook <= 34 and fact <= 170 characters, 3 steps, and that the rotation reaches all facts. Add facts at the end of `FACTS`.
+- YouTube upload title for these Shorts: `💡 <hook> | PDF Tools India #Shorts`; captions via `buildInfoCaptions` (<= 5 / 3 / 3 hashtags).
+- Tested here: the info scene (frames looked at), full video build with a stand-in voice track (H.264 1080x1920, 30 fps, AAC), all promo tests. NOT tested here: the real Tamil voice (edge-tts / Gemini is unreachable from the sandbox) and the real Facebook/Instagram/YouTube upload.
+- The workflow `promo-youtube.yml` was disabled by the owner on 16 Dec. It must be re-enabled (Actions → Promo YouTube → Enable workflow). Note the separate reach causes: YouTube API uploads may be locked private (needs an API audit), Meta app in Development mode, Google consent screen in Testing (token expires after ~7 days).
