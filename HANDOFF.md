@@ -624,3 +624,16 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 - `generate-promo-catalog.mjs` now prefers `images/posters/<id>.jpg`, falls back to `images/tools/<id>.jpg`. All 228 tools have a picture, so Instagram no longer skips.
 - The Worker is unchanged (it posts `t.img`). Upload the posters BEFORE `cloudflare/src/promo-catalog.js`, otherwise the first post points to a missing image.
 - The YouTube Short / Reel workflow (`promo-youtube.yml`) was disabled by the owner on 16 Dec because the poster style was poor; `yt_last_run` stops at 25 Nov. Re-enabling is a separate decision.
+
+## UPDATE_98 — daily "Did you know?" Reel (17 Dec 2026)
+- Why: the owner wants one attractive Reel/Short per day with ONE useful fact plus how to do it with a pdftoolsindia tool, on Instagram, Facebook and YouTube.
+- New story `info` (scene `.github/scripts/anim/info.js`, data + plan + captions `.github/scripts/promo-info.mjs`): hook "இது தெரியுமா?" → fact card + big tool icon → "do it in <tool>" with 3 steps → pdftoolsindia.com + follow. Same voice/sfx/render pipeline as the other Shorts (1080x1920, ~17-30 s depending on the voice).
+- `STORIES` rotation is now info on 6 of 8 days (the funny `reject` and `queue` stories stay once each); `pick()` decides the story, and on an info day `promo-youtube.mjs` takes the tool from the fact (`pickFact`, one new fact every 3 days of the IST day number so the same fact is not posted three times in a row; env `FACT=<id>` forces one, `STORY=info` forces the format). A pending "what's new" item (promo-news.json) still goes first.
+- 25 facts, each tied to an existing tool. RULE: only stable, verifiable facts (formats, formulas, standards); no prices, deadlines or rules that change by year. `node tests/promo-info.test.mjs` checks every fact points at a real catalog tool, hook <= 34 and fact <= 170 characters, 3 steps, and that the rotation reaches all facts. Add facts at the end of `FACTS`.
+- YouTube upload title for these Shorts: `💡 <hook> | PDF Tools India #Shorts`; captions via `buildInfoCaptions` (<= 5 / 3 / 3 hashtags).
+- Tested here: the info scene (frames looked at), full video build with a stand-in voice track (H.264 1080x1920, 30 fps, AAC), all promo tests. NOT tested here: the real Tamil voice (edge-tts / Gemini is unreachable from the sandbox) and the real Facebook/Instagram/YouTube upload.
+- The workflow `promo-youtube.yml` was disabled by the owner on 16 Dec. It must be re-enabled (Actions → Promo YouTube → Enable workflow). Note the separate reach causes: YouTube API uploads may be locked private (needs an API audit), Meta app in Development mode, Google consent screen in Testing (token expires after ~7 days).
+
+## UPDATE_99 — switch for the daily picture post (17 Dec 2026)
+- The owner does not want the daily poster/picture post for now (the Reel/Short job stays). `cloudflare/src/promo.js`: new `promo_settings.poster` ('off' = the Worker cron skips with `poster off`; `/promo/run` from the admin page still works). `POST /cfapi/promo/poster {on:false|true}` (admins only) and `/promo/status` shows `poster`. `promo_settings.enabled = 'off'` still stops EVERYTHING including the GitHub Reel job, so do not use that one for this.
+- The row `poster = 'off'` was written to D1 on 17 Dec; it takes effect once this Worker version is deployed (push to `cloudflare/**` deploys it).

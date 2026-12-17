@@ -20,6 +20,12 @@ export async function promoEnabled(env) {
   return !r || r.value !== 'off';
 }
 
+// Separate switch for ONLY the daily picture post (this Worker's cron): promo_settings.poster = 'off'. The Reel/Short job (GitHub) is not affected.
+export async function posterEnabled(env) {
+  const r = await env.DB.prepare("select value from promo_settings where key = 'poster'").first().catch(() => null);
+  return !r || r.value !== 'off';
+}
+
 // next tool: never posted first (free tools before paid), then the one posted longest ago
 export async function pickTool(env) {
   const { results } = await env.DB.prepare("select tool_id, max(created_at) as last from promo_posts where status = 'sent' group by tool_id").all();
@@ -71,6 +77,7 @@ const PLATFORMS = [
 
 export async function runPromo(env, opts = {}) {
   if (!opts.force && !(await promoEnabled(env))) return { ok: true, skipped: 'disabled' };
+  if (!opts.force && !(await posterEnabled(env))) return { ok: true, skipped: 'poster off' };
   const social = await loadSocial(env);
   const ready = PLATFORMS.filter((p) => p.ready(env, social));
   if (!ready.length) return { ok: true, skipped: 'no platform configured' };
@@ -105,7 +112,7 @@ export async function handlePromo(req, env, path, url) {
   if (path === '/promo/status' && req.method === 'GET') {
     const { results } = await env.DB.prepare('select tool_id, platform, status, error, created_at from promo_posts order by id desc limit 20').all();
     const social = await loadSocial(env);
-    return json({ enabled: await promoEnabled(env), platforms: PLATFORMS.map((p) => ({ name: p.name, ready: p.ready(env, social) })), social: socialStatus(env, social), tools: CATALOG.length, recent: results });
+    return json({ enabled: await promoEnabled(env), poster: await posterEnabled(env), platforms: PLATFORMS.map((p) => ({ name: p.name, ready: p.ready(env, social) })), social: socialStatus(env, social), tools: CATALOG.length, recent: results });
   }
   if (path === '/promo/funnel' && req.method === 'GET') {
     const { results } = await env.DB.prepare("select day, name, n from funnel_events where day >= date('now','-30 day') order by day desc, name").all();
@@ -114,6 +121,11 @@ export async function handlePromo(req, env, path, url) {
   if (path === '/promo/run' && req.method === 'POST') {
     const b = await readJson(req);
     return json(await runPromo(env, { force: true, tool: b.tool || null }));
+  }
+  if (path === '/promo/poster' && req.method === 'POST') {
+    const b = await readJson(req);
+    await env.DB.prepare("insert into promo_settings (key, value) values ('poster', ?) on conflict(key) do update set value = excluded.value").bind(b.on ? 'on' : 'off').run();
+    return json({ poster: !!b.on });
   }
   if (path === '/promo/enabled' && req.method === 'POST') {
     const b = await readJson(req);
