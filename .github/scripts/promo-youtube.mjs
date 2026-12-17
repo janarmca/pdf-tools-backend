@@ -225,7 +225,10 @@ const main = async () => {
     } catch (e) { await log(t.id, 'failed', null, String(e.message).slice(0, 300)).catch(() => {}); failed = e; console.log('YouTube failed:', e.message); }
   }
   // Facebook Page Reel + Instagram Reel (independent of each other and of YouTube; each is skipped until its secrets exist).
-  for (const [platform, fn, text] of [['facebook', postFacebookReel, hot + cap.facebook], ['instagram', postInstagramReel, hot + cap.instagram]]) {
+  // promo_settings.meta_reels = 'off' (owner's choice, 17 Dec 2026): YouTube only, nothing is posted to Facebook / Instagram.
+  const metaReels = (await setting('meta_reels')) !== 'off';
+  if (!metaReels) console.log('Facebook / Instagram Reels are switched off (promo_settings.meta_reels) — YouTube only');
+  for (const [platform, fn, text] of metaReels ? [['facebook', postFacebookReel, hot + cap.facebook], ['instagram', postInstagramReel, hot + cap.instagram]] : []) {
     try {
       const r = await fn('short.mp4', text, metaEnv);
       if (r.skipped) { console.log(platform, 'not set up yet — skipped'); continue; }
