@@ -641,3 +641,7 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 ## UPDATE_100 — Reels to YouTube only (17 Dec 2026)
 - Owner decision: the daily Reel/Short goes to YouTube only; nothing to Facebook or Instagram. `promo-youtube.mjs` skips the Facebook/Instagram Reel step when `promo_settings.meta_reels = 'off'` (row written to D1 on 17 Dec). Set it to `on` (or delete the row) to post there again. The Worker's daily picture post is switched off separately (`poster`, UPDATE_99). The Meta secrets/tokens were left untouched.
 - Heads-up: the "What's new" Shorts follow the same switch (YouTube only).
+
+## UPDATE_101 — manual run kept the old format (18 Dec 2026)
+- Bug: the workflow passes `STORY=auto` on a manual "Run workflow", and `promo-youtube.mjs` only recognised an empty STORY, so a manual run skipped the fact Reel (scheduled runs were fine). `auto` now means "by date" like empty; `info` was added to the story choices of `promo-youtube.yml`.
+- Observed on 18 Dec: D1 `yt_last_run` showed the last scheduled run finished at 13:50 UTC on 17 Dec although the cron times are 03:50 / 05:20 / 06:50 UTC — GitHub delays scheduled runs by many hours, so "not posted yet" in the morning is often just a late run. A manual run (Actions → Promo YouTube → Run workflow) posts immediately.
