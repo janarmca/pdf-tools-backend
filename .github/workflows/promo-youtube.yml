@@ -33,7 +33,7 @@ on:
       story:
         description: 'Story template (auto = a different one each day by date)'
         type: choice
-        options: [auto, reject, queue, beard]
+        options: [auto, info, reject, queue, beard]
         default: auto
       gemini_voice:
         description: 'Gemini voice name (Kore, Aoede, Leda, Zephyr = female; Charon, Puck, Orus, Fenrir = male)'

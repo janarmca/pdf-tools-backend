@@ -178,7 +178,7 @@ const main = async () => {
   }
   // "Did you know?" days: one true fact + how to do it with the matching tool (promo-info.mjs). A pending news item still goes first.
   let fact = null;
-  if (!news && process.env.ANIM !== '0' && !(process.env.TOOL && !process.env.FACT) && (process.env.FACT || (process.env.STORY || pick(istDay()).story) === 'info')) {
+  if (!news && process.env.ANIM !== '0' && !(process.env.TOOL && !process.env.FACT) && (process.env.FACT || (['', 'auto'].includes(process.env.STORY || '') ? pick(istDay()).story : process.env.STORY) === 'info')) {
     const badFacts = validateFacts(CATALOG); if (badFacts.length) throw new Error('promo-info.mjs: ' + badFacts.join('; '));
     fact = pickFact(istDay(), process.env.FACT || '');
   }
