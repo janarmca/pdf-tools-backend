@@ -275,7 +275,7 @@ function hubHtml(cat, items) {
 <body>
   ${HEADER}
   <div class="wrap">
-    <div class="crumb"><a href="/?home=1">PDF Tools India</a> › ${escapeHtml(th.ta)}</div>
+    <div class="crumb"><a href="/?home=1">PDF Tools India</a> › ${escapeHtml(th.ta)} · <a href="/all-tools">எல்லாக் கருவிகள்</a></div>
     <div class="hero" style="background:${th.g};">
       <div class="row"><div class="big">${th.icon}</div><div><h1>${escapeHtml(th.ta)}</h1><div class="en">${items.length} free tools · ${escapeHtml(th.en)}</div></div></div>
       <div class="pills"><span class="pill">🧰 ${items.length} கருவிகள்</span><span class="pill">${cat === 'ai' ? '⚡ credit தேவை' : '✓ இலவசம்'}</span><span class="pill">🔒 கோப்பு உங்கள் சாதனத்திலேயே</span></div>
@@ -301,6 +301,65 @@ function hubHtml(cat, items) {
 // Tamil + English versions of the matrimony landing page (hreflang alternates, both directions)
 const MATRIMONY_ALTS = [['ta', `${SITE}/matrimony/`], ['en', `${SITE}/matrimony/en/`], ['x-default', `${SITE}/matrimony/`]];
 
+
+// /all-tools — one crawlable page that links to EVERY /tools/<slug> explanation page, grouped by category.
+// Why: the home page is built by JavaScript and the category hubs link straight into the app (/?tool=id), so most explanation pages
+// had no link pointing at them at all (only the sitemap). Google ranks pages with internal links much more readily.
+function directoryHtml(tools) {
+  const order = Object.keys(HUB_META);
+  const groups = order.map(cat => ({ cat, items: tools.filter(t => t.cat === cat) })).filter(g => g.items.length);
+  const total = groups.reduce((a, g) => a + g.items.length, 0);
+  const title = `All Free Tools — ${total} Online Tools in Tamil & English | PDF Tools India`;
+  const desc = `Full list of ${total} free online tools: PDF, image, video, GST, calculators, Tamil documents, farming and more. Open any tool in your browser — files never leave your device.`;
+  const sections = groups.map(g => {
+    const th = CAT_THEME[g.cat];
+    const links = g.items.map(t => {
+      const tm = TA_TOOL[t.id] || [];
+      return `<a class="tc" href="/tools/${slugify(t.name)}"><span class="ic" style="background:${t.color}">${t.icon}</span><span class="tx"><div class="nm">${escapeHtml(tm[0] || t.name.split(' — ')[0])}${tm[0] ? `<small>${escapeHtml(t.name.split(' — ')[0])}</small>` : ''}</div><div class="ds">${escapeHtml(tm[1] || t.desc)}</div></span></a>`;
+    }).join('\n        ');
+    return `<div class="section">
+      <h2>${th.icon} ${escapeHtml(th.ta)} <small>${escapeHtml(th.en)} · ${g.items.length}</small></h2>
+      <p style="margin-bottom:8px;"><a href="/${HUB_META[g.cat].file.replace('.html', '')}">${escapeHtml(th.ta)} — முழுப் பக்கம் →</a></p>
+      <div class="grid">
+        ${links}
+      </div>
+    </div>`;
+  }).join('\n    ');
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: desc, url: `${SITE}/all-tools`, inLanguage: ['ta', 'en'], numberOfItems: total }).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(desc)}">
+<link rel="canonical" href="${SITE}/all-tools">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(desc)}">
+<meta property="og:url" content="${SITE}/all-tools">
+<meta property="og:site_name" content="PDF Tools India">
+<meta property="og:image" content="${SITE}/og-image.png">
+<link rel="icon" href="/favicon.ico">
+<script type="application/ld+json">${ld}</script>
+<style>${BASE_CSS}</style>
+</head>
+<body>
+  ${HEADER}
+  <div class="wrap">
+    <div class="crumb"><a href="/?home=1">PDF Tools India</a> › எல்லாக் கருவிகள்</div>
+    <div class="section">
+      <h1 style="font-size:22px;font-weight:800;">எல்லாக் கருவிகளும் <small style="font-size:13px;font-weight:600;color:var(--sub);">All ${total} free tools</small></h1>
+      <p>PDF, படம், வீடியோ, GST, கணிப்பான்கள், தமிழ் ஆவணங்கள், உழவர் கருவிகள் — ஒவ்வொன்றின் விளக்கப் பக்கத்தையும் இங்கே காணலாம். கோப்புகள் உங்கள் சாதனத்திலேயே இருக்கும்.</p>
+    </div>
+    ${sections}
+    ${FOOTER}
+  </div>
+</body>
+</html>
+`;
+}
+
 function buildSitemap(toolEntries) {
   const staticUrls = [
     { loc: `${SITE}/`, freq: 'weekly', pri: '1.0' },
@@ -316,6 +375,7 @@ function buildSitemap(toolEntries) {
     { loc: `${SITE}/docs-tools`, freq: 'weekly', pri: '0.8' },
     { loc: `${SITE}/farm-tools`, freq: 'weekly', pri: '0.8' },
     { loc: `${SITE}/utility-tools`, freq: 'weekly', pri: '0.8' },
+    { loc: `${SITE}/all-tools`, freq: 'weekly', pri: '0.9' },
     { loc: `${SITE}/for-government-employees`, freq: 'weekly', pri: '0.8' },
     { loc: `${SITE}/for-students`, freq: 'weekly', pri: '0.8' },
     { loc: `${SITE}/tamil-library`, freq: 'weekly', pri: '0.9' },
@@ -404,6 +464,8 @@ function main() {
   }
   console.log('Wrote audience hubs + sub-pages');
 
+  fs.writeFileSync('all-tools.html', directoryHtml(tools));
+  console.log(`Wrote all-tools.html (${tools.length} links)`);
   const sitemap = buildSitemap(slugs);
   fs.writeFileSync('sitemap.xml', sitemap);
   console.log(`Rewrote sitemap.xml — ${slugs.length + 18 + 12} URLs total.`);
