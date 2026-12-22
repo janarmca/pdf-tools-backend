@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CATALOG } from '../../cloudflare/src/promo-catalog.js';
 
-export const CATS = [['pdf', 'PDF'], ['image', 'Image'], ['business', 'Business'], ['video', 'Video'], ['ai', 'AI'], ['education', 'Education']];
+export const CATS = [['pdf', 'PDF'], ['image', 'Image'], ['business', 'Business'], ['video', 'Video'], ['ai', 'AI'], ['education', 'Education'], ['calc', 'Calculators'], ['office', 'Office & tax'], ['docs', 'Documents'], ['farm', 'Farming'], ['utility', 'Everyday']];
 export const NONE = '(none)';
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 export const optionLabel = (t) => `${t.id} — ${t.ta && t.ta !== t.name ? t.ta + ' / ' : ''}${t.name}${t.paid ? ' (AI, paid)' : ''}`.slice(0, 120);
@@ -58,7 +58,7 @@ jobs:
 ${envs}
         run: |
           picked=""
-          for v in "$T_PDF" "$T_IMAGE" "$T_BUSINESS" "$T_VIDEO" "$T_AI" "$T_EDUCATION"; do
+          for v in ${CATS.map(([c]) => `"$T_${c.toUpperCase()}"`).join(' ')}; do
             case "$v" in ""|"("*) ;; *) if [ -z "$picked" ]; then picked="\${v%% *}"; else echo "::warning::More than one tool chosen — using the first ($picked)"; fi;; esac
           done
           echo "tool=$picked" >> "$GITHUB_OUTPUT"
