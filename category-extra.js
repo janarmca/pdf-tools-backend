@@ -3547,8 +3547,8 @@
       const S = Object.assign({ date: '', time: '', place: '0', lat: '', lon: '', tz: '5.5' }, lsGet('starfinder', {}));
       root.innerHTML = purpose('இது எதற்கு? பிறந்த தேதி, நேரம், ஊர் கொடுத்தால் நட்சத்திரம் (பாதம்), ராசி, லக்னம், திதி, யோகம், கரணம், பிறந்த கிழமை, தசை இருப்பு — அனைத்தும் உடனே. திருக்கணித முறை, லஹிரி அயனாம்சம். எல்லாம் உங்கள் phone-லேயே கணக்கிடப்படும்.',
         'Birth star (with padam), raasi, lagnam, thithi, yogam, karanam and dasa balance from date, time and place. Thirukanitha (Lahiri) method, calculated on your device.') +
-        '<div class="cx-grid"><div class="cx-f"><label>' + T('பிறந்த தேதி', 'Date of birth') + '</label><input class="cx-in" type="date" data-k="date" value="' + esc(S.date) + '"></div>' +
-        '<div class="cx-f"><label>' + T('பிறந்த நேரம்', 'Time of birth') + '</label><input class="cx-in" type="time" data-k="time" value="' + esc(S.time) + '"></div></div>' +
+        '<div class="cx-grid"><div class="cx-f"><label>' + T('பிறந்த தேதி', 'Date of birth') + '</label><input type="date" data-k="date" value="' + esc(S.date) + '"></div>' +
+        '<div class="cx-f"><label>' + T('பிறந்த நேரம்', 'Time of birth') + '</label><input type="time" data-k="time" value="' + esc(S.time) + '"></div></div>' +
         AS_placeSelect(S.place) + '<div data-k="ll"></div><div data-k="out"></div>';
       const out = $(root, '[data-k=out]'), ll = $(root, '[data-k=ll]');
       function drawLL() {
@@ -3974,7 +3974,7 @@
       function input(f) {
         const v = S.d[f[0]] == null ? '' : S.d[f[0]], lab = T(f[1], f[2]);
         if (f[3] === 'area') return '<div class="cx-f" style="grid-column:1/-1"><label>' + lab + '</label><textarea rows="2" data-d="' + f[0] + '">' + esc(v) + '</textarea></div>';
-        return '<div class="cx-f"><label>' + lab + '</label><input type="' + (f[3] || 'text') + '" class="cx-in" data-d="' + f[0] + '" value="' + esc(v) + '" autocomplete="off"></div>';
+        return '<div class="cx-f"><label>' + lab + '</label><input type="' + (f[3] || 'text') + '" data-d="' + f[0] + '" value="' + esc(v) + '" autocomplete="off"></div>';
       }
       function draw() {
         root.innerHTML = purpose('இது எதற்கு? அழகான திருமண அழைப்பிதழை நிமிடங்களில் உருவாக்கி WhatsApp-ல் படமாக அனுப்ப அல்லது PDF-ஆக அச்சிட. தமிழ் / ஆங்கிலம், 4 வடிவமைப்புகள். தகவல்கள் உங்கள் phone-லேயே இருக்கும்.',
@@ -4145,5 +4145,200 @@
     }
   };
   TOOL_IMPL.attendcalc._f = { calc: (a, t, g) => hub().attendance(a, t, g) };
+
+
+  /* ===================================================================
+   * UPDATE_104 — csvxlsx, xlsxmerge, barcode, roman  (logic: util-core.js = window.UtilCore)
+   * ===================================================================== */
+  const uc = () => window.UtilCore;
+  const XL_ERR = 'இந்தக் கோப்பைப் படிக்க முடியவில்லை. கோப்பு சேதமடைந்திருக்கலாம் அல்லது கடவுச்சொல் இட்டிருக்கலாம்.';
+  const readBuf = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsArrayBuffer(f); });
+  const readTxt = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(f, 'UTF-8'); });
+  // all cell values as shown text (raw:false keeps what Excel displays, e.g. dates and 007), empty cells as ''
+  const sheetRows = (ws) => uc().coerceRows(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: false }));
+  const fileLabel = (ta, en, multi, accept) => '<div class="cx-f"><label class="cx-file"><input type="file" data-k="file" accept="' + accept + '"' + (multi ? ' multiple' : '') + '>📁 ' + T(ta, en) + '</label></div>';
+
+  /* ---- CSV <-> Excel ---- */
+  TOOL_IMPL.csvxlsx = {
+    mount(body) {
+      const root = B_root(body);
+      const S = { tab: 'c2x' };
+      function paint() {
+        root.innerHTML = purpose('இது எதற்கு? CSV கோப்பை Excel (.xlsx) ஆகவும், Excel தாளை CSV ஆகவும் மாற்ற. தமிழ் எழுத்துகளும் 007 போன்ற எண்களும் மாறாமல் இருக்கும். கோப்பு உங்கள் போனிலேயே இருக்கும்.', 'Convert CSV to Excel or Excel to CSV. Tamil text and numbers like 007 stay as they are. Your file never leaves your device.') +
+          tabsHtml([['c2x', 'CSV → Excel'], ['x2c', 'Excel → CSV']], S.tab) + '<div data-k="panel"></div>';
+        bindTabs(root, (t) => { S.tab = t; paint(); });
+        (S.tab === 'c2x' ? c2x : x2c)($(root, '[data-k=panel]'));
+      }
+      function c2x(p) {
+        p.innerHTML = fileLabel('CSV / TXT கோப்பைத் தேர்ந்தெடுக்கவும்', 'Choose a CSV / TXT file', false, '.csv,.txt,.tsv,text/csv,text/plain') +
+          selectField(T('பிரிப்பான் (Delimiter)', 'Delimiter'), 'delim', [['auto', 'தானாகக் கண்டுபிடி (Auto)'], [',', 'கமா ,'], [';', 'அரைப்புள்ளி ;'], ['\t', 'Tab'], ['|', '| ']], 'auto') +
+          '<div data-k="msg"></div><div data-k="out"></div>';
+        $(p, '[data-k=file]').onchange = B_safe(async function () {
+          const f = this.files[0]; const msg = $(p, '[data-k=msg]'), out = $(p, '[data-k=out]'); out.innerHTML = ''; if (!f) return;
+          msg.innerHTML = '';
+          try {
+            let text = await readTxt(f); text = text.replace(/^\ufeff/, '');
+            if (!text.trim()) { msg.innerHTML = msgHtml('கோப்பு காலியாக உள்ளது.'); return; }
+            let d = $(p, '[data-k=delim]').value; if (d === 'auto') d = uc().detectDelimiter(text);
+            // raw:true keeps every cell as text exactly as written (so 007 and long numbers are not changed)
+            const wb = XLSX.read(text, { type: 'string', raw: true, FS: d });
+            const ws = wb.Sheets[wb.SheetNames[0]]; const rows = sheetRows(ws);
+            const wb2 = XLSX.utils.book_new(); const w2 = XLSX.utils.aoa_to_sheet(rows);
+            const widths = []; rows.slice(0, 200).forEach((r) => r.forEach((v, i) => { widths[i] = Math.min(60, Math.max(widths[i] || 8, String(v).length + 2)); }));
+            w2['!cols'] = widths.map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb2, w2, 'Sheet1');
+            const name = f.name.replace(/\.[^.]+$/, '') + '.xlsx';
+            out.innerHTML = '<div class="cx-ok">✓ ' + rows.length + ' வரிகள் · ' + (rows[0] ? rows[0].length : 0) + ' நெடுவரிசைகள்</div>' +
+              '<div class="cx-actions"><button type="button" class="cx-btn" data-act="dl">⬇ ' + esc(name) + ' ' + T('பதிவிறக்கு', 'Download') + '</button></div>' +
+              '<div class="cx-small">சாதாரண எண்கள் எண்ணாகவே சேமிக்கப்படும் (கூட்டலாம்). 007 போல் 0-வில் தொடங்குபவை, 1.50, நீண்ட எண்கள், தேதிகள் எழுத்தாகவே இருக்கும் — அவை மாறாது.</div>';
+            $(out, '[data-act=dl]').onclick = B_safe(() => { const ab = XLSX.write(wb2, { bookType: 'xlsx', type: 'array' }); downloadBlob(new Blob([ab], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name); });
+          } catch (e) { msg.innerHTML = msgHtml('மாற்ற முடியவில்லை: கோப்பு CSV வடிவில் உள்ளதா என்று பார்க்கவும்.'); try { console.error(e); } catch (x) { /* ignore */ } }
+        });
+      }
+      function x2c(p) {
+        p.innerHTML = fileLabel('Excel கோப்பைத் தேர்ந்தெடுக்கவும் (.xlsx / .xls)', 'Choose an Excel file (.xlsx / .xls)', false, '.xlsx,.xls,.xlsm,.ods') +
+          '<div data-k="opts"></div><div data-k="msg"></div><div data-k="out"></div>';
+        let wb = null, base = 'data';
+        $(p, '[data-k=file]').onchange = B_safe(async function () {
+          const f = this.files[0]; const msg = $(p, '[data-k=msg]'), opts = $(p, '[data-k=opts]'), out = $(p, '[data-k=out]'); opts.innerHTML = out.innerHTML = msg.innerHTML = ''; if (!f) return;
+          try { wb = XLSX.read(await readBuf(f), { type: 'array', cellDates: false }); base = f.name.replace(/\.[^.]+$/, ''); } catch (e) { msg.innerHTML = msgHtml(XL_ERR); return; }
+          opts.innerHTML = selectField(T('தாள் (Sheet)', 'Sheet'), 'sheet', wb.SheetNames.map((n) => [n, n]), wb.SheetNames[0]) +
+            selectField(T('பிரிப்பான்', 'Delimiter'), 'delim', [[',', 'கமா ,'], [';', 'அரைப்புள்ளி ;'], ['\t', 'Tab']], ',') +
+            '<label class="cx-chk"><input type="checkbox" data-k="bom" checked>Excel-ல் தமிழ் சரியாகத் தெரிய (UTF-8 BOM)</label>' +
+            '<div class="cx-actions"><button type="button" class="cx-btn" data-act="go">⬇ CSV ' + T('உருவாக்கு', 'Create') + '</button></div>';
+          $(opts, '[data-act=go]').onclick = B_safe(() => {
+            const rows = sheetRows(wb.Sheets[$(opts, '[data-k=sheet]').value]);
+            if (!rows.length) { out.innerHTML = msgHtml('இந்தத் தாளில் தரவு இல்லை.'); return; }
+            const csv = uc().toCsv(rows, $(opts, '[data-k=delim]').value, $(opts, '[data-k=bom]').checked);
+            const nm = base + (wb.SheetNames.length > 1 ? ' - ' + $(opts, '[data-k=sheet]').value : '') + '.csv';
+            downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nm.replace(/[\\\/:*?"<>|]/g, '_'));
+            out.innerHTML = '<div class="cx-ok">✓ ' + rows.length + ' வரிகள் சேமிக்கப்பட்டன.</div><div class="cx-small">சூத்திரங்கள் (formulas) அல்ல, Excel காட்டும் மதிப்புகளே CSV-ல் வரும்.</div>';
+          });
+        });
+      }
+      paint();
+    }
+  };
+
+  /* ---- Merge Excel files ---- */
+  TOOL_IMPL.xlsxmerge = {
+    mount(body) {
+      const root = B_root(body);
+      let files = [];
+      root.innerHTML = purpose('இது எதற்கு? பல Excel / CSV கோப்புகளை ஒரே Excel கோப்பாக இணைக்க — எல்லா வரிகளையும் ஒரே தாளில் அடுக்கலாம், அல்லது ஒவ்வொரு கோப்பும் தனித் தாளாக இருக்கலாம்.', 'Join several Excel / CSV files into one: stack all rows on one sheet, or keep each file as its own sheet.') +
+        fileLabel('Excel / CSV கோப்புகளைத் தேர்ந்தெடுக்கவும் (பல)', 'Choose Excel / CSV files (several)', true, '.xlsx,.xls,.xlsm,.csv,.ods') +
+        '<div data-k="list"></div><div data-k="opts"></div><div data-k="msg"></div><div data-k="out"></div>';
+      const list = $(root, '[data-k=list]'), opts = $(root, '[data-k=opts]'), msg = $(root, '[data-k=msg]'), out = $(root, '[data-k=out]');
+      function showList() {
+        list.innerHTML = files.length ? '<ol class="cx-small" style="padding-left:20px">' + files.map((f, i) => '<li>' + esc(f.name) + ' <span style="opacity:.7">(' + f.sheets.length + ' தாள், ' + f.sheets.reduce((a, s) => a + s.rows.length, 0) + ' வரிகள்)</span> <button type="button" class="cx-btn sec" data-up="' + i + '" ' + (i ? '' : 'disabled') + '>↑</button> <button type="button" class="cx-btn sec" data-rm="' + i + '">✕</button></li>').join('') + '</ol>' : '';
+        $$(list, '[data-rm]').forEach((b) => { b.onclick = () => { files.splice(+b.getAttribute('data-rm'), 1); showList(); showOpts(); }; });
+        $$(list, '[data-up]').forEach((b) => { b.onclick = () => { const i = +b.getAttribute('data-up'); [files[i - 1], files[i]] = [files[i], files[i - 1]]; showList(); }; });
+      }
+      function showOpts() {
+        out.innerHTML = '';
+        if (files.length < 2) { opts.innerHTML = files.length ? '<div class="cx-small">இணைக்க குறைந்தது 2 கோப்புகள் வேண்டும்.</div>' : ''; return; }
+        opts.innerHTML = selectField(T('எப்படி இணைப்பது?', 'How to join'), 'mode', [['stack', 'எல்லா வரிகளையும் ஒரே தாளில் அடுக்கு (Stack rows)'], ['sheets', 'ஒவ்வொரு கோப்பும் தனித் தாள் (One sheet per file)']], 'stack') +
+          '<label class="cx-chk"><input type="checkbox" data-k="hdr" checked>முதல் வரி தலைப்பு — மற்ற கோப்புகளின் தலைப்பு வரியை நீக்கு</label>' +
+          '<label class="cx-chk"><input type="checkbox" data-k="src">ஒவ்வொரு வரியிலும் மூலக் கோப்பின் பெயரைச் சேர்</label>' +
+          '<div class="cx-actions"><button type="button" class="cx-btn" data-act="go">🔗 ' + T('இணை', 'Merge') + '</button></div>';
+        $(opts, '[data-act=go]').onclick = B_safe(merge);
+      }
+      function merge() {
+        out.innerHTML = ''; const mode = $(opts, '[data-k=mode]').value, hdr = $(opts, '[data-k=hdr]').checked, src = $(opts, '[data-k=src]').checked;
+        const wb = XLSX.utils.book_new(); const used = []; let total = 0, warn = '';
+        if (mode === 'stack') {
+          const tables = files.map((f) => f.sheets[0].rows); // first sheet of each file
+          if (hdr && !uc().sameHeader(tables)) warn = '<div class="cx-info">⚠ சில கோப்புகளின் தலைப்பு வரிகள் வேறுபடுகின்றன. நெடுவரிசைகள் பொருந்தாமல் போகலாம் — முடிவைத் திறந்து சரிபாருங்கள்.</div>';
+          let rows = uc().stackRows(tables, hdr);
+          if (src) { const tag = []; files.forEach((f, ti) => f.sheets[0].rows.forEach((r, ri) => { if (ti > 0 && hdr && ri === 0) return; tag.push(hdr && ri === 0 ? 'மூலக் கோப்பு' : f.name); })); rows = rows.map((r, i) => r.concat([tag[i]])); }
+          total = rows.length; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Merged');
+        } else {
+          files.forEach((f) => f.sheets.forEach((s, si) => {
+            const nm = uc().safeSheetName(f.sheets.length > 1 ? f.name + ' ' + s.name : f.name, used); used.push(nm);
+            let rows = s.rows; if (src) rows = rows.map((r, i) => r.concat([i === 0 && hdr ? 'மூலக் கோப்பு' : f.name]));
+            total += rows.length; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), nm);
+          }));
+        }
+        if (total > 1048576) { out.innerHTML = msgHtml('Excel ஒரு தாளில் 10,48,576 வரிகள் வரை மட்டுமே தாங்கும். கோப்புகளை "தனித் தாள்" முறையில் இணைக்கவும்.'); return; }
+        const ab = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        out.innerHTML = warn + '<div class="cx-ok">✓ ' + files.length + ' கோப்புகள் இணைந்தன · ' + total + ' வரிகள்</div><div class="cx-actions"><button type="button" class="cx-btn" data-act="dl">⬇ merged.xlsx ' + T('பதிவிறக்கு', 'Download') + '</button></div><div class="cx-small">மதிப்புகள் மட்டுமே இணையும்; சூத்திரங்கள், நிறங்கள், படங்கள் சேராது.</div>';
+        $(out, '[data-act=dl]').onclick = B_safe(() => downloadBlob(new Blob([ab], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'merged.xlsx'));
+      }
+      $(root, '[data-k=file]').onchange = B_safe(async function () {
+        msg.innerHTML = ''; const bad = [];
+        for (const f of Array.from(this.files)) {
+          try {
+            let wb;
+            if (/\.csv$/i.test(f.name)) wb = XLSX.read((await readTxt(f)).replace(/^\ufeff/, ''), { type: 'string', raw: true });
+            else wb = XLSX.read(await readBuf(f), { type: 'array' });
+            const sheets = wb.SheetNames.map((n) => ({ name: n, rows: sheetRows(wb.Sheets[n]) })).filter((s) => s.rows.length);
+            if (!sheets.length) { bad.push(f.name + ' (காலி)'); continue; }
+            files.push({ name: f.name.replace(/\.[^.]+$/, ''), sheets });
+          } catch (e) { bad.push(f.name); }
+        }
+        this.value = '';
+        if (bad.length) msg.innerHTML = msgHtml('இவற்றைப் படிக்க முடியவில்லை: ' + esc(bad.join(', ')));
+        showList(); showOpts();
+      });
+    }
+  };
+
+  /* ---- Barcode generator ---- */
+  TOOL_IMPL.barcode = {
+    mount(body) {
+      const root = B_root(body);
+      root.innerHTML = purpose('இது எதற்கு? கடைப் பொருட்கள், பெட்டிகள், கோப்புகளுக்கு Barcode உருவாக்கி PNG அல்லது SVG ஆகப் பதிவிறக்க. Code 128 (எழுத்து + எண்) மற்றும் EAN-13 (கடைப் பொருள் வடிவம்).', 'Make a barcode for products, boxes or files and download it as PNG or SVG. Code 128 (letters + numbers) and EAN-13 (retail product format).') +
+        selectField(T('வகை', 'Type'), 'type', [['c128', 'Code 128 — எழுத்து, எண், குறியீடு'], ['ean', 'EAN-13 — 12 அல்லது 13 இலக்க எண்']], 'c128') +
+        '<div class="cx-f"><label>' + T('உள்ளடக்கம்', 'Content') + '</label><input type="text" data-k="txt" maxlength="60" value="PDFTOOLS-001" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="cx-f"><label>' + T('பட்டை உயரம்', 'Bar height') + '</label><input type="range" data-k="h" min="40" max="200" value="100"></div>' +
+        '<div data-k="msg"></div><div style="text-align:center;overflow:auto;background:#fff;border-radius:8px;padding:8px"><canvas data-k="cv" style="max-width:100%"></canvas></div>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-act="png">⬇ PNG</button><button type="button" class="cx-btn sec" data-act="svg">⬇ SVG</button></div>' +
+        '<div class="cx-small" data-k="note"></div>';
+      const msg = $(root, '[data-k=msg]'), cv = $(root, '[data-k=cv]'); let cur = null;
+      const ERR = { empty: 'உள்ளடக்கத்தை உள்ளிடவும்.', chars: 'Code 128-ல் ஆங்கில எழுத்துகள், எண்கள், குறியீடுகள் மட்டுமே ஏற்கப்படும் (தமிழ் எழுத்து வராது). தமிழுக்கு QR Code கருவியைப் பயன்படுத்தவும்.', digits: 'EAN-13-ல் எண்கள் மட்டுமே இருக்க வேண்டும்.', length: 'EAN-13-க்கு 12 இலக்கம் (கடைசி சரிபார்ப்பு இலக்கம் தானாகச் சேரும்) அல்லது 13 இலக்கம் வேண்டும்.' };
+      function draw() {
+        const type = $(root, '[data-k=type]').value, txt = $(root, '[data-k=txt]').value, hh = +$(root, '[data-k=h]').value; msg.innerHTML = ''; cur = null;
+        const r = type === 'ean' ? uc().ean13(txt) : uc().code128Modules(txt);
+        const ctx = cv.getContext('2d');
+        if (!r.ok) { cv.width = 10; cv.height = 10; msg.innerHTML = msgHtml(r.code === 'check' ? 'சரிபார்ப்பு இலக்கம் தவறு — சரியானது: ' + r.expected : (ERR[r.code] || 'உருவாக்க முடியவில்லை.')); return; }
+        const m = r.modules, q = type === 'ean' ? 9 : 10, scale = Math.max(2, Math.min(4, Math.floor(900 / (m.length + 2 * q))));
+        const label = type === 'ean' ? r.digits : txt, w = (m.length + 2 * q) * scale, fh = 30, H = hh + fh + 16;
+        cv.width = w; cv.height = H; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, H); ctx.fillStyle = '#000';
+        m.forEach((b, i) => { if (b) ctx.fillRect((q + i) * scale, 8, scale, hh); });
+        ctx.font = '600 ' + (fh - 6) + 'px "Courier New",monospace'; ctx.textAlign = 'center'; ctx.fillText(label, w / 2, hh + fh + 4);
+        cur = { m, q, label, hh, w: m.length + 2 * q };
+        $(root, '[data-k=note]').textContent = type === 'ean' ? ('சரிபார்ப்பு இலக்கம் சேர்க்கப்பட்டது: ' + r.digits + '. இது வடிவம் மட்டுமே — கடைகளில் விற்க GS1 India-வில் பதிவு செய்த எண் வேண்டும். சொந்த/உள் பயன்பாட்டுக்கு Code 128 போதும்.') : 'ஸ்கேனரில் சோதித்துப் பார்த்த பிறகே அச்சிடவும். அச்சிடும்போது சுற்றிலும் வெள்ளை இடம் விடவும்.';
+      }
+      $$(root, '[data-k]').forEach((e) => { if (['type', 'txt', 'h'].includes(e.getAttribute('data-k'))) { e.oninput = B_safe(draw); e.onchange = B_safe(draw); } });
+      $(root, '[data-act=png]').onclick = B_safe(() => { if (cur) cv.toBlob((b) => downloadBlob(b, 'barcode-' + cur.label.replace(/[^\w.-]+/g, '_') + '.png'), 'image/png'); });
+      $(root, '[data-act=svg]').onclick = B_safe(() => {
+        if (!cur) return; let x = '', i = 0; const m = cur.m;
+        while (i < m.length) { if (m[i]) { let j = i; while (j < m.length && m[j]) j++; x += '<rect x="' + (cur.q + i) + '" y="4" width="' + (j - i) + '" height="' + cur.hh / 4 + '"/>'; i = j; } else i++; }
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + cur.w + ' ' + (cur.hh / 4 + 20) + '" width="' + cur.w * 3 + '"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">' + x + '</g><text x="' + cur.w / 2 + '" y="' + (cur.hh / 4 + 15) + '" font-family="Courier New,monospace" font-size="9" text-anchor="middle">' + esc(cur.label) + '</text></svg>';
+        downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), 'barcode-' + cur.label.replace(/[^\w.-]+/g, '_') + '.svg');
+      });
+      draw();
+    }
+  };
+
+  /* ---- Roman numerals ---- */
+  TOOL_IMPL.roman = {
+    mount(body) {
+      const root = B_root(body);
+      root.innerHTML = purpose('இது எதற்கு? எண்ணை ரோமன் எண்ணாகவும் (2026 → MMXXVI), ரோமன் எண்ணை எண்ணாகவும் மாற்ற. 1 முதல் 3999 வரை.', 'Convert a number to Roman numerals (2026 → MMXXVI) and back. Works for 1 to 3999.') +
+        '<div class="cx-f"><label>' + T('எண் அல்லது ரோமன் எண்', 'Number or Roman numeral') + '</label><input type="text" data-k="in" placeholder="2026 / MMXXVI" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></div>' +
+        '<div data-k="res"></div><div class="cx-small">விதி: I V X L C D M. IV = 4, IX = 9, XL = 40, XC = 90, CD = 400, CM = 900. IIII, VX, IC போன்றவை பொதுவான வடிவம் அல்ல.</div>' +
+        '<div class="cx-small" data-k="tbl"></div>';
+      const res = $(root, '[data-k=res]');
+      $(root, '[data-k=tbl]').innerHTML = '<b>' + T('வரிசை', 'Table') + ':</b> ' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 50, 100, 500, 1000].map((n) => n + '=' + uc().toRoman(n).value).join(' · ');
+      $(root, '[data-k=in]').oninput = B_safe(function () {
+        const v = this.value.trim(); res.innerHTML = ''; if (!v) return;
+        let html;
+        if (/^\d+$/.test(v)) { const r = uc().toRoman(+v); html = r.ok ? '<div class="cx-ok" style="font-size:1.6em;font-weight:700;letter-spacing:2px">' + r.value + '</div>' : msgHtml('1 முதல் 3999 வரை உள்ள எண்களை மட்டுமே ரோமன் எண்ணாக எழுத முடியும்.'); res.innerHTML = html; if (r.ok) res.appendChild(actionsEl(() => r.value)); return; }
+        const r = uc().fromRoman(v);
+        if (r.ok) { res.innerHTML = '<div class="cx-ok" style="font-size:1.6em;font-weight:700">' + r.value + '</div>'; res.appendChild(actionsEl(() => String(r.value))); }
+        else res.innerHTML = msgHtml(r.code === 'chars' ? 'ரோமன் எழுத்துகள் I, V, X, L, C, D, M மட்டுமே.' : 'இது சரியான ரோமன் எண் வடிவம் அல்ல (எ.கா. IIII-க்குப் பதில் IV).');
+      });
+    }
+  };
 
 })();

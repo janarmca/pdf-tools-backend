@@ -10,11 +10,11 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
 // ---- rotation: every story appears, consecutive days differ, deterministic
 const seq = Array.from({ length: 30 }, (_, d) => pick(d).story);
 ok(STORIES.every((s) => seq.includes(s)), 'all story templates come up within 30 days');
-ok(seq.every((s, i) => i === 0 || s !== seq[i - 1]) && seq.includes('tip') && seq.includes('reject'), 'rotation mixes cartoon stories with the tip format, never the same twice in a row');
+ok(seq.filter((s) => s === 'info').length >= seq.length / 2 && seq.includes('reject') && seq.includes('queue'), 'daily Reel is mostly the fact story (info) with the reject / queue cartoons mixed in');
 ok(JSON.stringify(pick(123)) === JSON.stringify(pick(123)), 'same date -> same pick (deterministic)');
-ok(new Set(Array.from({ length: 30 }, (_, d) => pick(d).palette.join())).size === PALETTES.length, 'all colour palettes are used');
+ok(new Set(Array.from({ length: 8 * PALETTES.length }, (_, d) => pick(d).palette.join())).size === PALETTES.length, 'all colour palettes are used');
 ok(new Set(Array.from({ length: 30 }, (_, d) => JSON.stringify(pick(d).look))).size === LOOKS.length, 'all character looks are used');
-ok(pick(5, { story: 'beard' }).story === 'beard' && pick(5, { story: 'auto' }).story === STORIES[5 % STORIES.length] && pick(5, { story: '' }).story === STORIES[5 % STORIES.length], 'forced story works, "auto"/empty means rotation');
+ok(pick(5, { story: 'queue' }).story === 'queue' && pick(5, { story: 'auto' }).story === STORIES[5 % STORIES.length] && pick(5, { story: '' }).story === STORIES[5 % STORIES.length], 'forced story works, "auto"/empty means rotation');
 ok(istDay(new Date('2026-10-15T20:00:00Z')) === istDay(new Date('2026-10-16T02:00:00Z')) - 0 && istDay(new Date('2026-10-15T17:00:00Z')) !== istDay(new Date('2026-10-15T19:00:00Z')), 'day number follows India time (changes at 00:00 IST)');
 ok(stretch(0) === 1 && stretch(14) > 0.85 && stretch(100) * NOM <= 30.001 && stretch(5) === 0.85, 'time stretch follows the voice, within 0.85x..30 s');
 ok([...STORIES, ...LEGACY_STORIES].every((s) => SFX_CUES[s] && SFX_CUES[s].every(([, t]) => t > 0 && t < NOM)), 'every story has sound cues inside the timeline');
