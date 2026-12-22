@@ -2,7 +2,7 @@
 import { buildCaptions, hashtags, seasonal, MAX, AUDIENCE } from '../.github/scripts/promo-tags.mjs';
 import { CATALOG } from '../cloudflare/src/promo-catalog.js';
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
-const count = (s) => (s.match(/#[\p{L}\p{N}_]+/gu) || []);
+const count = (s) => (s.replace(/\S*pdftoolsindia\.com\S*/g, '').match(/#[\p{L}\p{N}_]+/gu) || []);
 let over = 0, dup = 0, bad = 0, noSend = 0, paidFree = 0, fbLink = 0;
 for (const t of CATALOG) for (let d = 0; d < 6; d++) {
   const c = buildCaptions(t, d, new Date('2026-10-20T00:00:00Z'));

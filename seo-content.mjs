@@ -700,6 +700,38 @@ export const SEO_EXTRA = {
     steps: ['Open SIP / FD / RD Calculator.', 'Choose SIP, FD or RD.', 'Enter amount, years and rate.'],
     uses: ['Planning savings goals', 'Comparing FD and RD', 'Understanding compounding'],
     faqs: [['Are returns guaranteed?', 'No. Market returns vary; use the rate only as an assumption.'], ['Is this financial advice?', 'No. Check with a qualified adviser before investing.']]
+  },
+  csvxlsx: {
+    title: 'CSV to Excel & Excel to CSV Converter Free — Tamil Text Safe, No Upload | PDF Tools India',
+    desc: 'Convert CSV to Excel (.xlsx) or Excel to CSV free in your browser. Tamil text stays correct, numbers like 007 are not changed, and your file never leaves your device.',
+    intro: 'Opening a CSV in Excel often breaks Tamil letters or turns 007 into 7. This converter reads the CSV as plain text, keeps leading zeros and long ID numbers exactly as written, and saves a proper .xlsx. In the other direction it writes a UTF-8 CSV (with the BOM option) so Tamil opens correctly in Excel. The conversion happens in your browser; the file is not uploaded.',
+    steps: ['Open CSV ⇄ Excel Converter.', 'Choose CSV → Excel or Excel → CSV.', 'Select your file; for CSV pick the delimiter or leave it on Auto.', 'Download the converted file.'],
+    uses: ['Opening a bank, GST or school CSV as a clean Excel sheet', 'Sending Excel data to software that only accepts CSV', 'Keeping Tamil names readable after export', 'Keeping codes such as 007 or long IDs unchanged'],
+    faqs: [['Is my file uploaded?', 'No. The conversion runs in your browser.'], ['Why does 007 stay as 007?', 'Values that start with 0, very long numbers and dates are kept as text so they are not altered. Plain numbers become numbers so Excel can add them up.'], ['Are Excel formulas kept when I make a CSV?', 'No. A CSV holds the values Excel shows, not the formulas.'], ['Which Excel files can it read?', '.xlsx, .xls, .xlsm and .ods files that are not password-protected.']]
+  },
+  xlsxmerge: {
+    title: 'Merge Excel Files into One Free — Combine XLSX / CSV Online, No Upload | PDF Tools India',
+    desc: 'Join many Excel or CSV files into one workbook in your browser. Stack all rows on one sheet or keep one sheet per file. Tamil text supported; files never leave your device.',
+    intro: 'Monthly sheets from branches, shops or classes often need to become one file. Select several Excel or CSV files and either stack their rows on a single sheet (the header row of the first file is kept) or keep each file as its own sheet. You can also add a column with the name of the source file. If the header rows differ, the tool warns you before you download. Everything runs in your browser.',
+    steps: ['Open Merge Excel Files.', 'Select all the Excel / CSV files together and reorder them if needed.', 'Choose: stack rows on one sheet, or one sheet per file.', 'Press Merge and download merged.xlsx.'],
+    uses: ['Combining monthly sales or attendance sheets', 'Joining branch reports with the same columns', 'Putting many files into one workbook, one sheet each', 'Tracing each row back to its source file'],
+    faqs: [['Are formulas and colours kept?', 'No. Only the values are merged; formulas, colours and pictures are not copied.'], ['What if the files have different columns?', 'The tool warns when header rows differ. Rows are stacked as they are, so check the result before using it.'], ['Is there a size limit?', 'A single Excel sheet holds up to 1,048,576 rows. Very large files depend on your phone or computer memory.'], ['Are my files uploaded?', 'No. They are read and merged inside your browser.']]
+  },
+  barcode: {
+    title: 'Free Barcode Generator — Code 128 & EAN-13 as PNG or SVG | PDF Tools India',
+    desc: 'Create Code 128 or EAN-13 barcodes free in your browser and download PNG or SVG. The EAN-13 check digit is worked out for you. No signup, nothing uploaded.',
+    intro: 'Make a barcode for a box, shelf, file or internal stock code. Code 128 accepts English letters, digits and symbols and automatically uses the shorter digit mode where it can. EAN-13 takes 12 digits and adds the check digit, or checks the 13th digit you type. Download a PNG for printing or an SVG for design software. Note: Tamil letters cannot be encoded in Code 128 — use the QR Code tool for Tamil text.',
+    steps: ['Open Barcode Generator.', 'Choose Code 128 or EAN-13.', 'Type the text or number; the barcode appears at once.', 'Download PNG or SVG and test it with your scanner before printing in bulk.'],
+    uses: ['Internal stock and shelf labels', 'Labelling boxes, files and assets', 'Practice or demo EAN-13 codes', 'Barcodes for invoices and delivery slips'],
+    faqs: [['Can I sell products with a barcode made here?', 'An EAN-13 number used in shops must be allotted through GS1 India. This tool only draws the barcode for the number you give; for your own internal use Code 128 is enough.'], ['Does it support Tamil text?', 'No. Code 128 holds English letters, digits and symbols only. Use the QR Code tool for Tamil.'], ['Is anything uploaded?', 'No. The barcode is drawn in your browser.'], ['Will every scanner read it?', 'Test a printed copy with your own scanner first, and keep a white margin around the code.']]
+  },
+  roman: {
+    title: 'Roman Numeral Converter — Number to Roman & Roman to Number (1–3999) | PDF Tools India',
+    desc: 'Convert numbers to Roman numerals and Roman numerals to numbers, 1 to 3999. For example 2026 is MMXXVI. Free, instant, works offline in your browser.',
+    intro: 'Type a number such as 1994 to get MCMXCIV, or type a Roman numeral such as MMXXVI to get 2026. The converter accepts only the standard form, so IIII or IC are flagged instead of being guessed. It works for 1 to 3999 and includes a quick reference table of common values.',
+    steps: ['Open Roman Numerals.', 'Type a number or a Roman numeral.', 'Read the result and tap copy.'],
+    uses: ['Writing years, chapters and clock-face numbers', 'Checking school homework', 'Preparing invitations and certificates', 'Learning the Roman numeral rules'],
+    faqs: [['Why is 4000 not accepted?', 'The standard Roman system used here stops at 3999 (MMMCMXCIX).'], ['Is IIII a valid Roman numeral?', 'The standard form for 4 is IV. IIII is sometimes seen on clock faces but is not the standard form, so this tool does not accept it as input.'], ['Does it work offline?', 'Yes, after the page has loaded the conversion runs on your device.']]
   }
 };
 export const PAGE_TITLES = {
