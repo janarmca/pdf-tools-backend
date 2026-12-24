@@ -62,12 +62,79 @@ export const FACTS = [
   { id: 'st-pomodoro', topic: 'படிப்பு', tool: 'studytimer', hook: '25 நிமிடம் படி, 5 நிமிடம் ஓய்வு', fact: 'Pomodoro முறை: 25 நிமிடம் ஒரே வேலையில் கவனம், பிறகு 5 நிமிட ஓய்வு. பலர் இதைப் படிப்புக்குப் பயன்படுத்துகிறார்கள்.', steps: ['படிப்பு நேரக் கடிகாரத்தைத் திறங்கள்', '25 நிமிடம் தொடங்குங்கள்', 'ஓய்வுக்குப் பிறகு மீண்டும் தொடங்குங்கள்'] },
 ];
 
+
+// ---- "Kathai" mode: a teacher explains the trick step by step (anim/kathai.js). say = what the voice reads (numbers/operators in words), sub = on-screen text if different, line = chalkboard line.
+export const KATHAI = {
+  'm-div9': { q: { say: '9-ஆல் வகுபடுமான்னு 5 வினாடியில எப்படிக் கண்டுபிடிக்கிறது?', line: '729 ÷ 9 = ?' }, steps: [
+    { say: 'இலக்கங்களைக் கூட்டுங்க. ஏழு பிளஸ் இரண்டு பிளஸ் ஒன்பது.', sub: '7 + 2 + 9', line: '7 + 2 + 9 = 18' },
+    { say: 'பதினெட்டு, ஒன்பதால வகுபடும்.', sub: '18 ÷ 9 = 2', line: '18 ÷ 9 = 2 ✓' },
+    { say: 'அப்படின்னா எழுநூற்று இருபத்தொன்பதும் ஒன்பதால வகுபடும்!', sub: '729 ÷ 9 = 81', line: '729 ÷ 9 = 81 ✓' }] },
+  'm-11x': { q: { say: 'பதினொன்றால எந்த ரெண்டு இலக்க எண்ணையும் எளிதா பெருக்கலாம். இருபத்து மூன்று பெருக்கல் பதினொன்று?', sub: '23 × 11 = ?', line: '23 × 11 = ?' }, steps: [
+    { say: 'முதல் இலக்கம் இரண்டு, கடைசி இலக்கம் மூன்று. ரெண்டையும் ஓரத்தில வைங்க.', sub: '2 _ 3', line: '2 _ 3' },
+    { say: 'நடுவில ரெண்டையும் கூட்டுங்க. இரண்டு பிளஸ் மூன்று, ஐந்து.', sub: '2 + 3 = 5', line: '2 + 3 = 5' },
+    { say: 'விடை இருநூற்று ஐம்பத்து மூன்று!', sub: '23 × 11 = 253', line: '2 5 3 ✓' }] },
+  'm-sq5': { q: { say: 'முப்பத்தைந்தின் வர்க்கம் எவ்வளவு? கால்குலேட்டர் வேண்டாம்!', sub: '35² = ?', line: '35² = ?' }, steps: [
+    { say: 'முதல் இலக்கம் மூன்று. அதோட அடுத்த எண் நான்கு. மூன்று பெருக்கல் நான்கு, பன்னிரண்டு.', sub: '3 × 4 = 12', line: '3 × 4 = 12' },
+    { say: 'அதுக்கு பின்னாடி இருபத்தைந்து போடுங்க.', sub: '12 | 25', line: '12 | 25' },
+    { say: 'விடை ஆயிரத்து இருநூற்று இருபத்தைந்து!', sub: '35² = 1225', line: '35² = 1225 ✓' }] },
+  'm-sum100': { q: { say: 'ஒன்றிலிருந்து நூறு வரை எல்லாத்தையும் கூட்டினா எவ்வளவு?', sub: '1 + 2 + 3 + … + 100', line: '1 + 2 + … + 100' }, steps: [
+    { say: 'முதலும் கடைசியும் சேருங்க. ஒன்று பிளஸ் நூறு, நூற்றொன்று.', sub: '1 + 100 = 101', line: '1 + 100 = 101' },
+    { say: 'ரெண்டு பிளஸ் தொண்ணூற்றொன்பதும் நூற்றொன்று தான். இப்படி ஐம்பது ஜோடி.', sub: '2 + 99 = 101', line: '2 + 99 = 101' },
+    { say: 'ஐம்பது பெருக்கல் நூற்றொன்று, ஐயாயிரத்து ஐம்பது!', sub: '50 × 101 = 5050', line: '50 × 101 = 5050 ✓' }] },
+  'm-15pct': { q: { say: 'இருநூறு ரூபாய்க்கு பதினைந்து சதவீதம் எவ்வளவு? மனசுலயே சொல்லலாம்!', sub: '₹200-ல் 15% = ?', line: '₹200-ல் 15% = ?' }, steps: [
+    { say: 'முதல்ல பத்து சதவீதம் எடுங்க. இருபது ரூபாய்.', sub: '10% = ₹20', line: '10% = ₹20' },
+    { say: 'அதோட பாதி, அஞ்சு சதவீதம், பத்து ரூபாய்.', sub: '5% = ₹10', line: '5% = ₹10' },
+    { say: 'ரெண்டையும் கூட்டினா முப்பது ரூபாய்!', sub: '15% = ₹30', line: '15% = ₹30 ✓' }] },
+  'm-compound': { q: { say: 'கூட்டு வட்டி ஏன் தனி வட்டியைவிட அதிகம்? பத்தாயிரம் ரூபாய், பத்து சதவீதம், ரெண்டு வருடம்.', sub: '₹10,000 · 10% · 2 ஆண்டு', line: '₹10,000 · 10% · 2 ஆண்டு' }, steps: [
+    { say: 'தனி வட்டியில வருடத்துக்கு ஆயிரம் ரூபாய். ரெண்டு வருடம் முடிஞ்சா பன்னிரண்டாயிரம்.', sub: 'தனி வட்டி = ₹12,000', line: 'தனி வட்டி = ₹12,000' },
+    { say: 'கூட்டு வட்டியில முதல் வருடம் பதினொன்றாயிரம். ரெண்டாம் வருடம் அதுக்கு பத்து சதவீதம், ஆயிரத்து நூறு.', sub: '11,000 + 1,100', line: '11,000 + 1,100' },
+    { say: 'அதனால பன்னிரண்டாயிரத்து நூறு. வட்டிக்கும் வட்டி!', sub: 'கூட்டு வட்டி = ₹12,100', line: 'கூட்டு வட்டி = ₹12,100 ✓' }] },
+  'm-binary': { q: { say: 'கணினி எண்ணுற முறை. இரும எண் ஒன்று பூஜ்ஜியம் ஒன்று பூஜ்ஜியம், தசமத்தில என்ன?', sub: '1010 = ?', line: '1010 = ?' }, steps: [
+    { say: 'வலமிருந்து இடமா மதிப்புகள் ஒன்று, ரெண்டு, நான்கு, எட்டு.', sub: '8 · 4 · 2 · 1', line: '8 · 4 · 2 · 1' },
+    { say: 'ஒன்று போட்ட இடங்களை மட்டும் எடுங்க. எட்டு, ரெண்டு.', sub: '8 + 2', line: '8 + 2' },
+    { say: 'கூட்டினா பத்து!', sub: '1010 = 10', line: '1010 = 10 ✓' }] },
+  'm-pyth': { q: { say: 'செங்கோண முக்கோணத்தில மூன்று, நான்கு பக்கம் தெரிஞ்சா, மூன்றாவது பக்கம் எவ்வளவு?', sub: 'a = 3, b = 4', line: 'a = 3, b = 4' }, steps: [
+    { say: 'மூன்றின் வர்க்கம் ஒன்பது. நான்கின் வர்க்கம் பதினாறு.', sub: '3² + 4²', line: '9 + 16' },
+    { say: 'கூட்டினா இருபத்தைந்து.', sub: '= 25', line: '= 25' },
+    { say: 'இருபத்தைந்தின் வர்க்கமூலம் ஐந்து. மூன்றாவது பக்கம் ஐந்து!', sub: 'c = 5', line: 'c = 5 ✓' }] },
+  's-thunder': { vis: 'race', q: { say: 'மின்னல் முதல்ல தெரியுது, இடி ஏன் பின்னாடி கேக்குது?', sub: 'மின்னல் ⚡ → இடி 🔊', line: '⚡ மின்னல் → 🔊 இடி' }, steps: [
+    { say: 'ஒளி ஒரு வினாடியில மூன்று லட்சம் கிலோமீட்டர் போகும்.', sub: '⚡ 3,00,000 கி.மீ/வி', line: '⚡ 3,00,000 கி.மீ/வி' },
+    { say: 'ஒலி ஒரு வினாடியில முந்நூற்று நாற்பது மீட்டர் தான்.', sub: '🔊 343 மீ/வி', line: '🔊 343 மீ/வி' },
+    { say: 'அதனாலதான் முதல்ல மின்னல், அப்புறம் இடி!', sub: 'ஒளி > ஒலி', line: 'ஒளி > ஒலி ✓' }] },
+  's-photosyn': { q: { say: 'செடிக்கு உணவு எப்படி கிடைக்குது?', sub: 'ஒளிச்சேர்க்கை 🌱', line: 'ஒளிச்சேர்க்கை 🌱' }, steps: [
+    { say: 'இலை சூரிய ஒளி, நீர், கார்பன் டை ஆக்சைடு மூணையும் எடுத்துக்குது.', sub: '☀️ + 💧 + CO₂', line: '☀️ + 💧 + CO₂' },
+    { say: 'அதை வச்சு உணவு, அதாவது குளுக்கோஸ் தயாரிக்குது.', sub: '→ 🍬 குளுக்கோஸ்', line: '→ 🍬 குளுக்கோஸ்' },
+    { say: 'கூடவே நமக்கு தேவையான ஆக்சிஜனையும் வெளியிடுது!', sub: '+ ஆக்சிஜன் (O₂)', line: '+ ஆக்சிஜன் O₂ ✓' }] },
+  's-h2o': { vis: 'atoms', q: { say: 'தண்ணிக்கு H இரண்டு O-ன்னு பெயர் ஏன்?', sub: 'H₂O = ?', line: 'H₂O = ?' }, steps: [
+    { say: 'ஒரு நீர் மூலக்கூறுல ரெண்டு ஹைட்ரஜன் அணு இருக்கு.', sub: 'H × 2', line: 'H × 2' },
+    { say: 'கூடவே ஒரே ஒரு ஆக்சிஜன் அணு.', sub: 'O × 1', line: 'O × 1' },
+    { say: 'அதனாலதான் H ரெண்டு O!', sub: 'H₂O', line: 'H₂O ✓' }] },
+  's-leap-earth': { q: { say: 'நாலு வருடத்துக்கு ஒருமுறை பிப்ரவரியில ஏன் ஒரு நாள் கூடுது?', sub: 'Leap year 📅', line: 'Leap year 📅' }, steps: [
+    { say: 'பூமி சூரியனைச் சுத்த முந்நூற்று அறுபத்தைந்தே கால் நாள் ஆகும்.', sub: '365¼ நாள்', line: '365¼ நாள்' },
+    { say: 'அந்த கால் நாள், நாலு வருடத்துல சேர்ந்து ஒரு முழு நாள் ஆகுது.', sub: '¼ × 4 = 1 நாள்', line: '¼ × 4 = 1 நாள்' },
+    { say: 'அந்த நாள் தான் பிப்ரவரி இருபத்தொன்பது!', sub: 'பிப்ரவரி 29', line: 'பிப்ரவரி 29 ✓' }] },
+};
+
+function buildKathaiPlan(f, t, day) {
+  const k = KATHAI[f.id]; const palette = PALETTES[Math.floor(day / 2) % PALETTES.length];
+  const ta = String(t.ta || t.name); const tname = ta.length <= 22 ? ta : t.name;
+  const beats = [{ text: k.q.say, speak: k.q.say, line: k.q.line }, ...k.steps.map((x) => ({ text: x.say, speak: x.say, line: x.line })),
+    { text: 'தினமும் ஒரு புது கதை — Follow செய்யுங்கள்!', speak: `இதை ${tname} டூலில் பயிற்சி செய்யுங்க. பி டி எஃப் டூல்ஸ் இந்தியா டாட் காம். தினமும் ஒரு புது கதை, ஃபாலோ பண்ணுங்க!`, line: '' }];
+  beats.forEach((b) => { b.w = Math.max(10, b.speak.length); });
+  const nom = 24, sum = beats.reduce((a, b) => a + b.w, 0); let acc = 0; const sfx = [];
+  beats.forEach((b, i) => { sfx.push([i === 0 ? 'whoosh' : i === beats.length - 1 ? 'chime' : 'ting', 0.4 + (acc / sum) * (nom - 1.3)]); acc += b.w; });
+  const cfg = { story: 'kathai', palette, k: 1, nom, tool: tname, icon: t.icon || '🛠', vis: k.vis || '', beats: beats.map(({ text, line, w }) => ({ text, line, w })), sfx };
+  return { cfg, lines: beats.map((b) => b.speak) };
+}
+
 // the fact for a given IST day (cycles through all of them); FACT=<id> forces one.
-// A fixed stride that is coprime with the list length visits every fact once per cycle but mixes the topics (tools, maths, science, study).
+// Daily pick. Facts that have a teacher story (KATHAI) are used first: the owner wants an animated story every day. A different fact every day
+// (stride coprime with the pool size mixes the topics). FACT=<id> forces one; ALL_FACTS=1 also uses the plain text-card facts.
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+export function factPool() { return process.env.ALL_FACTS === '1' ? FACTS : FACTS.filter((f) => KATHAI[f.id]); }
 export function pickFact(day = istDay(), force = '') {
-  const stride = [5, 7, 11, 13, 17].find((k) => gcd(k, FACTS.length) === 1) || 1;
-  return FACTS.find((f) => f.id === force) || FACTS[(Math.floor(day / 3) * stride) % FACTS.length];
+  const pool = factPool(); const stride = [5, 7, 11, 13, 17].find((k) => gcd(k, pool.length) === 1) || 1;
+  return FACTS.find((f) => f.id === force) || pool[(day * stride) % pool.length];
 }
 export function validateFacts(catalog) {
   const bad = []; const ids = new Set();
@@ -84,17 +151,19 @@ export function validateFacts(catalog) {
 export function buildInfoCaptions(f, t) {
   const lines = (...x) => x.filter(Boolean).join('\n\n');
   const tags = (k) => ['#PDFToolsIndia', '#TamilNadu', '#DidYouKnow', '#Tanglish', '#FreeTools'].slice(0, MAX[k]);
-  const body = `💡 ${f.hook}\n${f.fact}${f.note ? '\n' + f.note : ''}`;
+  const en = String(t.name || '').split(' — ')[0]; // English tool name first: searchable text for YouTube / Instagram / Google
+  const body = `💡 ${f.hook}\n${f.fact}${f.note ? '\n' + f.note : ''}\n\n🔎 Free online ${en} — no signup, works on your phone. Tamil + English tools at pdftoolsindia.com`;
   const how = `இதை உடனே ${t.ta || t.name} tool-ல் செய்யுங்கள்:\n` + f.steps.map((s, i) => `${i + 1}️⃣ ${s}`).join('\n');
   const ig = lines(body, how, '👉 Link in bio — ' + SITE, '📌 Save பண்ணுங்க · 📲 தேவைப்படும் friend-க்கு Send பண்ணுங்க', FOLLOW, tags('instagram').join(' '));
   const fb = lines(body, how, '🔁 Share பண்ணுங்க — உங்க நண்பர்களுக்கும் உதவும்! (' + SITE + ')', FOLLOW, tags('facebook').join(' '));
   const yt = lines(body, how, '👉 ' + (t.url || 'https://' + SITE), FOLLOW, [...tags('youtube'), '#Shorts'].join(' '));
-  return { instagram: ig, facebook: fb, youtube: yt, youtubeTags: ['pdftoolsindia', 'did you know', 'tamil', 'tanglish', t.name.toLowerCase()], title: `💡 ${f.hook} | PDF Tools India #Shorts` };
+  return { instagram: ig, facebook: fb, youtube: yt, youtubeTags: ['pdftoolsindia', 'pdf tools india', 'free online tools', 'did you know', 'tamil', 'tanglish', en.toLowerCase()], title: ((x) => (x.length <= 100 ? x : `💡 ${f.hook} | PDF Tools India #Shorts`))(`💡 ${f.hook} | Free ${en} | PDF Tools India #Shorts`), };
 }
 
 // Scene timeline (nominal seconds, same length as the other Shorts; the voice stretches it):
 //  0.3-7.4 hook + fact card | 7.6-9.5 "do it with <tool>" | 9.6-14.0 three steps | 14.3+ site + follow
 export function buildInfoPlan(f, t, day = istDay()) {
+  if (KATHAI[f.id] && process.env.KATHAI !== '0') return buildKathaiPlan(f, t, day);
   const palette = PALETTES[Math.floor(day / 2) % PALETTES.length];
   const ta = String(t.ta || t.name); const tname = ta.length <= 26 ? ta : t.name;
   const paid = !!t.paid;
