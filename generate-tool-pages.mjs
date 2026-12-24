@@ -122,7 +122,7 @@ function pageHtml(t, slug, related) {
     ? `🤖 This is an AI-powered tool — costs ${t.cost} credit${t.cost>1?'s':''} per use. You'll always see this cost and confirm before it's charged.`
     : `🔒 ${CATEGORY_BLURB[t.cat] || 'Free to use.'}`;
   return `<!DOCTYPE html>
-<html lang="ta">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -150,20 +150,21 @@ function pageHtml(t, slug, related) {
     <div class="hero" style="background:linear-gradient(135deg,${t.color},#1d2540);">
       <div class="row">
         <div class="big">${t.icon}</div>
-        <div><h1>${escapeHtml(taName)}</h1><div class="en">${escapeHtml(t.name)}</div></div>
+        <div><h1>${escapeHtml(t.name.split(' — ')[0])}</h1><div class="en">${escapeHtml(taName)}</div></div>
       </div>
-      <p>${escapeHtml(taDesc)}</p>
+      <p>${escapeHtml(t.desc)}</p>
+      <p lang="ta">${escapeHtml(taDesc)}</p>
       <p style="margin-top:6px;opacity:.85;font-size:13.5px;">${escapeHtml(t.desc)}</p>
       <a class="cta" href="/?tool=${encodeURIComponent(t.id)}">இப்போதே திற · Open →</a>
       <div class="pills"><span class="pill">${isPaid ? `⚡ AI கருவி — ${t.cost} credit` : '✓ இலவசம்'}</span><span class="pill">🔒 கோப்பு உங்கள் சாதனத்திலேயே</span><span class="pill">📱 மொபைல் + கணினி</span></div>
     </div>
     <div class="section">
-      <h2>இந்தக் கருவி பற்றி <small>About this tool</small></h2>
+      <h2>About this tool <small lang="ta">இந்தக் கருவி பற்றி</small></h2>
       <p>${X ? escapeHtml(X.intro) + ' ' : ''}${escapeHtml(t.name)} is part of PDF Tools India's ${escapeHtml(catLabel)} toolkit. ${escapeHtml(t.desc)}. ${CATEGORY_BLURB[t.cat] || ''} Available in Tamil and English, on both mobile and desktop, with no account required to try it.</p>
       <p style="margin-top:8px;">${costNoteText}</p>
     </div>
     <div class="section">
-      <h2>எப்படிப் பயன்படுத்துவது? <small>How it works</small></h2>
+      <h2>How it works <small lang="ta">எப்படிப் பயன்படுத்துவது?</small></h2>
       <ol>
         ${X ? X.steps.map(x => `<li>${escapeHtml(x)}</li>`).join('\n        ') : `<li>Click "Open ${escapeHtml(t.name)}" above.</li>
         <li>Follow the simple on-screen steps — add a file, type your input, or record, depending on the tool.</li>
@@ -171,20 +172,20 @@ function pageHtml(t, slug, related) {
       </ol>
     </div>
 ${SEO_TA[t.id] ? `    <div class="section">
-      <h2>தமிழில் சுருக்கமாக <small>In Tamil</small></h2>
+      <h2>In Tamil <small lang="ta">தமிழில் சுருக்கமாக</small></h2>
       <p>${escapeHtml(SEO_TA[t.id].intro)}</p>
       <ul>${SEO_TA[t.id].tips.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
     </div>
 ` : ''}${X && X.uses ? `    <div class="section">
-      <h2>எதற்குப் பயன்படும்? <small>Common uses</small></h2>
+      <h2>Common uses <small lang="ta">எதற்குப் பயன்படும்?</small></h2>
       <ul>${X.uses.map(u => `<li>${escapeHtml(u)}</li>`).join('')}</ul>
     </div>
 ` : ''}    <div class="section faq">
-      <h2>அடிக்கடி கேட்கப்படும் கேள்விகள் <small>FAQ</small></h2>
+      <h2>FAQ <small lang="ta">அடிக்கடி கேட்கப்படும் கேள்விகள்</small></h2>
       ${faqHtml}
     </div>
     ${related.length ? `<div class="section">
-      <h2>தொடர்புடைய கருவிகள் <small>Related tools</small></h2>
+      <h2>Related tools <small lang="ta">தொடர்புடைய கருவிகள்</small></h2>
       <div class="grid">
         ${relatedLinks}
       </div>
@@ -253,7 +254,7 @@ function hubHtml(cat, items) {
   }).join('\n        ');
   const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: m.title, description: m.desc, url: `${SITE}/${m.file.replace('.html','')}`, inLanguage: ['ta','en'], numberOfItems: items.length }).replace(/</g, '\\u003c');
   return `<!DOCTYPE html>
-<html lang="ta">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -277,17 +278,17 @@ function hubHtml(cat, items) {
   <div class="wrap">
     <div class="crumb"><a href="/?home=1">PDF Tools India</a> › ${escapeHtml(th.ta)} · <a href="/all-tools">எல்லாக் கருவிகள்</a></div>
     <div class="hero" style="background:${th.g};">
-      <div class="row"><div class="big">${th.icon}</div><div><h1>${escapeHtml(th.ta)}</h1><div class="en">${items.length} free tools · ${escapeHtml(th.en)}</div></div></div>
+      <div class="row"><div class="big">${th.icon}</div><div><h1>Free ${escapeHtml(th.en)}</h1><div class="en">${items.length} free tools · ${escapeHtml(th.ta)}</div></div></div>
       <div class="pills"><span class="pill">🧰 ${items.length} கருவிகள்</span><span class="pill">${cat === 'ai' ? '⚡ credit தேவை' : '✓ இலவசம்'}</span><span class="pill">🔒 கோப்பு உங்கள் சாதனத்திலேயே</span></div>
     </div>
     <div class="section">
-      <h2>எல்லாக் கருவிகளும் <small>All ${escapeHtml(th.en)}</small></h2>
+      <h2>All ${escapeHtml(th.en)} <small lang="ta">எல்லாக் கருவிகளும்</small></h2>
       <div class="grid">
         ${cards}
       </div>
     </div>
     <div class="section">
-      <h2>இந்தப் பகுதி பற்றி <small>About</small></h2>
+      <h2>About <small lang="ta">இந்தப் பகுதி பற்றி</small></h2>
       <p>${escapeHtml(m.ta)}</p>
       <p style="margin-top:8px;">${escapeHtml(m.en)}</p>
     </div>
@@ -315,11 +316,11 @@ function directoryHtml(tools) {
     const th = CAT_THEME[g.cat];
     const links = g.items.map(t => {
       const tm = TA_TOOL[t.id] || [];
-      return `<a class="tc" href="/tools/${slugify(t.name)}"><span class="ic" style="background:${t.color}">${t.icon}</span><span class="tx"><div class="nm">${escapeHtml(tm[0] || t.name.split(' — ')[0])}${tm[0] ? `<small>${escapeHtml(t.name.split(' — ')[0])}</small>` : ''}</div><div class="ds">${escapeHtml(tm[1] || t.desc)}</div></span></a>`;
+      return `<a class="tc" href="/tools/${slugify(t.name)}"><span class="ic" style="background:${t.color}">${t.icon}</span><span class="tx"><div class="nm">${escapeHtml(t.name.split(' — ')[0])}${tm[0] ? `<small lang="ta">${escapeHtml(tm[0])}</small>` : ''}</div><div class="ds">${escapeHtml(t.desc)}</div></span></a>`;
     }).join('\n        ');
     return `<div class="section">
-      <h2>${th.icon} ${escapeHtml(th.ta)} <small>${escapeHtml(th.en)} · ${g.items.length}</small></h2>
-      <p style="margin-bottom:8px;"><a href="/${HUB_META[g.cat].file.replace('.html', '')}">${escapeHtml(th.ta)} — முழுப் பக்கம் →</a></p>
+      <h2>${th.icon} ${escapeHtml(th.en)} <small lang="ta">${escapeHtml(th.ta)} · ${g.items.length}</small></h2>
+      <p style="margin-bottom:8px;"><a href="/${HUB_META[g.cat].file.replace('.html', '')}">${escapeHtml(th.ta)} — முழுப் பக்கம் →</a> <span style="color:var(--sub)">· full category page</span></p>
       <div class="grid">
         ${links}
       </div>
@@ -327,7 +328,7 @@ function directoryHtml(tools) {
   }).join('\n    ');
   const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: desc, url: `${SITE}/all-tools`, inLanguage: ['ta', 'en'], numberOfItems: total }).replace(/</g, '\\u003c');
   return `<!DOCTYPE html>
-<html lang="ta">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -349,7 +350,7 @@ function directoryHtml(tools) {
   <div class="wrap">
     <div class="crumb"><a href="/?home=1">PDF Tools India</a> › எல்லாக் கருவிகள்</div>
     <div class="section">
-      <h1 style="font-size:22px;font-weight:800;">எல்லாக் கருவிகளும் <small style="font-size:13px;font-weight:600;color:var(--sub);">All ${total} free tools</small></h1>
+      <h1 style="font-size:22px;font-weight:800;">All ${total} Free Online Tools <small lang="ta" style="font-size:13px;font-weight:600;color:var(--sub);">எல்லாக் கருவிகளும்</small></h1>
       <p>PDF, படம், வீடியோ, GST, கணிப்பான்கள், தமிழ் ஆவணங்கள், உழவர் கருவிகள் — ஒவ்வொன்றின் விளக்கப் பக்கத்தையும் இங்கே காணலாம். கோப்புகள் உங்கள் சாதனத்திலேயே இருக்கும்.</p>
     </div>
     ${sections}
