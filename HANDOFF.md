@@ -686,3 +686,9 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 - `generate-tool-pages.mjs`: tool pages, category hubs and `/all-tools` now `lang="en"`; H1 = English tool/category name with the Tamil name as the sub-line (`lang="ta"`); English description first, Tamil second; section headings English first with the Tamil in a `lang="ta"` small; `/all-tools` cards list the English name first. Audience hubs (govt employees / students / small business / farmers) are deliberately left Tamil — they target Tamil queries. index.source.html: `<html lang="en">` (the app still switches `lang` to the user's chosen language at runtime), hidden H1 English-first; sw v137.
 - `promo-info.mjs`: the daily Reel caption gets an English line ("Free online <tool> — no signup…") and the YouTube title/tags include the English tool name + "pdf tools india", so the post is findable in English search; the spoken Tamil story is unchanged.
 - Expectation: this removes a language mismatch; it does not by itself rank a 3-month-old domain for "pdf tools india".
+
+## UPDATE_110 — Install as app (PWA)
+- `index.source.html` (+ rebuilt `index.html`): `beforeinstallprompt` handler, mobile bottom "📲 Install" bar (dismiss = hidden 7 days), footer link "📲 App நிறுவு", help dialog (iOS: Safari Share → Add to Home Screen; other: browser menu → Install app). Hidden when already standalone. apple-mobile-web-app meta tags added.
+- `manifest.json`: id "/", start_url "/?source=pwa", scope "/", new name/description. `/app` keeps its own `app-manifest.json`.
+- `sw.js` v139 (logic unchanged). `.github/promo-news.json`: `install-app` (from 2026-12-26).
+- Tested headlessly with a mocked `beforeinstallprompt` (pill, prompt(), modal, no page errors). NOT tested on a real phone / iOS.

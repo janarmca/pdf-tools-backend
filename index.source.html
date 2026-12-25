@@ -28,6 +28,10 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDF Tools India">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta property="og:image" content="https://pdftoolsindia.com/og-image.png">
 <meta name="twitter:image" content="https://pdftoolsindia.com/og-image.png">
 <style>
@@ -1896,6 +1900,7 @@ function render(){
     </div>
     <div style="margin-top:12px; display:flex; gap:16px; justify-content:center; flex-wrap:wrap; font-size:11.5px;">
       <a href="/all-tools" style="color:var(--sub);font-weight:700;">எல்லாக் கருவிகள் (All tools)</a>
+      <a href="#" class="__installLink" style="color:#3752A6;font-weight:800;display:none;">📲 App நிறுவு (Install)</a>
       <a href="/learn/" style="color:var(--sub);">கல்வி களஞ்சியம்</a>
       <a href="/terms" style="color:var(--sub);">Terms</a>
       <a href="/privacy" style="color:var(--sub);">Privacy</a>
@@ -18533,6 +18538,61 @@ initAuth().then(async ()=>{
     }
   }
 });
+
+/* ---- Install as app (PWA) ---- */
+(function(){
+  var deferred = null;
+  var standalone = function(){ try{ return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }catch(e){ return false; } };
+  if(standalone()) return;
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isMobile = isIOS || /Android/i.test(ua);
+  function getDismiss(){ try{ return +localStorage.getItem('__installDismissed') || 0; }catch(e){ return 0; } }
+  function setDismiss(){ try{ localStorage.setItem('__installDismissed', String(Date.now())); }catch(e){} }
+  function showLinks(){ document.querySelectorAll('.__installLink').forEach(function(a){ a.style.display='inline'; }); }
+  function closeModal(){ var m=document.getElementById('__installModal'); if(m) m.remove(); }
+  function help(){
+    closeModal();
+    var steps = isIOS
+      ? ['Safari-யில் இந்தப் பக்கத்தைத் திறக்கவும் (Chrome அல்ல)','கீழே உள்ள <b>Share</b> (⬆️) பொத்தானைத் தட்டவும்','<b>Add to Home Screen</b> → <b>Add</b> தட்டவும்']
+      : ['Chrome-ல் மேலே வலது ⋮ மெனுவைத் தட்டவும்','<b>Install app</b> அல்லது <b>Add to Home screen</b> தட்டவும்','<b>Install</b> தட்டினால் Home screen-ல் ஐகான் வரும்'];
+    var m=document.createElement('div'); m.id='__installModal';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML='<div role="dialog" aria-label="Install app" style="background:#fff;color:#1a1f36;border-radius:16px;max-width:380px;width:100%;padding:20px;font-family:inherit;">'
+      +'<div style="font-size:18px;font-weight:800;margin-bottom:8px;">📲 மொபைலில் App-ஆக நிறுவ</div>'
+      +'<ol style="margin:0 0 14px 18px;padding:0;line-height:1.7;font-size:14.5px;">'+steps.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>'
+      +'<div style="font-size:12px;color:#5b6280;margin-bottom:14px;">இது Play Store App அல்ல — உங்கள் மொபைலில் நேரடியாக நிறுவப்படும் இலவச web app.</div>'
+      +'<button id="__installClose" style="background:#3752A6;color:#fff;border:0;border-radius:10px;padding:9px 18px;font-weight:800;cursor:pointer;">சரி</button></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click',function(e){ if(e.target===m) closeModal(); });
+    document.getElementById('__installClose').onclick=closeModal;
+  }
+  function doInstall(e){
+    if(e && e.preventDefault) e.preventDefault();
+    if(deferred){
+      var d=deferred; deferred=null;
+      d.prompt();
+      if(d.userChoice) d.userChoice.then(function(){ removePill(); }).catch(function(){});
+    } else help();
+  }
+  function removePill(){ var p=document.getElementById('__installPill'); if(p) p.remove(); }
+  function showPill(){
+    if(document.getElementById('__installPill') || !isMobile) return;
+    if(Date.now() - getDismiss() < 7*24*3600*1000) return;
+    var p=document.createElement('div'); p.id='__installPill';
+    p.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:9000;background:#3752A6;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;font-weight:700;';
+    p.innerHTML='<span style="flex:1">📲 மொபைலில் App-ஆக நிறுவுங்கள்</span><button id="__installGo" style="background:#fff;color:#3752A6;border:0;border-radius:9px;padding:7px 14px;font-weight:800;cursor:pointer;">Install</button><button id="__installNo" aria-label="Close" style="background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:9px;padding:6px 10px;cursor:pointer;">✕</button>';
+    document.body.appendChild(p);
+    document.getElementById('__installGo').onclick=doInstall;
+    document.getElementById('__installNo').onclick=function(){ setDismiss(); removePill(); };
+  }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred=e; showLinks(); setTimeout(showPill,2500); });
+  window.addEventListener('appinstalled', function(){ deferred=null; removePill(); document.querySelectorAll('.__installLink').forEach(function(a){ a.style.display='none'; }); });
+  document.addEventListener('click', function(e){ var a=e.target.closest && e.target.closest('.__installLink'); if(a) doInstall(e); });
+  function init(){ showLinks(); if(isIOS) setTimeout(showPill,4000); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
     navigator.serviceWorker.register('sw.js').then(reg=>{
