@@ -1,0 +1,18 @@
+AI video upscaler (Video Enhancer — "AI maximum quality" mode)
+
+libs/ai-upscale.worker.js is built from these open-source components:
+
+1. webgpu-video-upscaler by ToHD (flreey) — MIT License — https://github.com/flreey/webgpu-video-upscaler
+   (the per-frame pipeline was adapted from it)
+2. Real-ESRGAN "realesr-general-x4v3" model weights (libs/models/general-x4v3.fp16.onnx and .fp32.onnx),
+   Copyright (c) 2021, Xintao Wang — BSD 3-Clause License — https://github.com/xinntao/Real-ESRGAN
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+   copyright notice, this list of conditions and the following disclaimer are retained. The name of the copyright holder
+   may not be used to endorse products derived from this software without written permission. THE SOFTWARE IS PROVIDED
+   "AS IS", WITHOUT WARRANTY OF ANY KIND.
+3. ONNX Runtime Web 1.20.1 — MIT License, Copyright (c) Microsoft Corporation — https://github.com/microsoft/onnxruntime
+   (the WebAssembly engine file is loaded from the jsDelivr CDN at run time)
+4. mediabunny 1.65.2 — Mozilla Public License 2.0, used unmodified — https://github.com/Vanilagy/mediabunny
+   (source code is available at that address)
+
+The model runs entirely in the visitor's browser on the visitor's GPU; no video is uploaded.

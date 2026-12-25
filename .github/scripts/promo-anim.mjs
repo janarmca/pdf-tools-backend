@@ -90,8 +90,8 @@ const SOUND_SRC = {
   tick: ['sine=f=1800:d=0.05', 'afade=t=out:st=0.01:d=0.04,volume=0.7'],
   boing: ["aevalsrc='0.5*sin(2*PI*(200+500*sin(18*t))*t)*exp(-2.5*t)':d=0.7:s=44100", 'anull'],
 };
-export function makeSfx(story, k, out, dur) {
-  const cues = SFX_CUES[story]; const names = [...new Set(cues.map((c) => c[0]))];
+export function makeSfx(story, k, out, dur, custom) {
+  const cues = custom || SFX_CUES[story]; const names = [...new Set(cues.map((c) => c[0]))];
   const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a]);
   for (const n of names) ff('-f', 'lavfi', '-i', SOUND_SRC[n][0], '-af', SOUND_SRC[n][1], `sfx_${n}.wav`);
   ff('-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono', '-t', String(dur), 'sfx_base.wav');
@@ -121,7 +121,7 @@ export const pageHtml = (cfg, fontFace) => `<!doctype html><meta charset="utf-8"
 .pill{width:660px;text-align:center;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);border-radius:999px;padding:16px 34px;font-weight:800;font-size:44px;white-space:nowrap}
 .cta{background:#FFD54A;color:#14182b;font:900 76px/1 'Inter',sans-serif;border-radius:999px;padding:34px 56px;white-space:nowrap;box-shadow:0 12px 0 rgba(0,0,0,.3)}
 .conf{width:26px;height:44px;border-radius:5px}</style>
-<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
+<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js', kathai: 'kathai.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
 
 // Renders every frame (30 fps) to frames/ ; returns the number of frames.
 export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = null) {
@@ -145,11 +145,11 @@ export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = nu
 
 const audioSeconds = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString().trim()) || 0;
 // Story length follows the voice (so the voice is never cut), between 0.85x and 1.78x of the nominal beats (<= 30 s).
-export const stretch = (voiceSecs) => (voiceSecs ? Math.min(30 / NOM, Math.max(0.85, (voiceSecs + 1.2) / NOM)) : 1);
+export const stretch = (voiceSecs, nom = NOM) => (voiceSecs ? Math.min(30 / nom, Math.max(0.85, (voiceSecs + 1.2) / nom)) : 1);
 export async function makeAnimVideo(plan, voice, fontFace, out = 'short.mp4') {
-  const k = stretch(voice ? audioSeconds(voice) : 0); plan.cfg.k = k;
+  const k = stretch(voice ? audioSeconds(voice) : 0, plan.cfg.nom || NOM); plan.cfg.k = k;
   const n = await renderFrames(plan.cfg, fontFace); const dur = n / 30;
-  makeSfx(plan.cfg.story, k, 'sfx.wav', dur);
+  makeSfx(plan.cfg.story, k, 'sfx.wav', dur, plan.cfg.sfx);
   const args = ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'anim-frames/f%04d.jpg', '-i', 'sfx.wav'];
   let filter = '[1:a]volume=0.55[a]';
   if (voice) { args.push('-i', voice); filter = '[1:a]volume=0.45[s];[2:a]adelay=300|300,aresample=44100,volume=1.2[v];[s][v]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]'; }

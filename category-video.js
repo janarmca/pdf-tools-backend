@@ -574,6 +574,13 @@
     mount: function (container) {
       ensureStyle();
       let file = null, url = null, vw = 0, vh = 0, dur = 0, target = 720, look = 'natural';
+      let mode = 'fast', gpu = 'checking', aiWorker = null, aiRunning = false; // mode: 'ai' = Real-ESRGAN on the GPU, 'fast' = ffmpeg filters
+      const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      const AI_MAX_SHORT = mobile ? 540 : 720; // the AI network runs on every input pixel: bigger sources need more GPU memory and time
+      (async function () { // does this browser have WebGPU? (Chrome / Edge on desktop and recent Android Chrome, Safari 26+)
+        try { const ad = navigator.gpu ? await navigator.gpu.requestAdapter() : null; gpu = ad ? (ad.features.has('shader-f16') ? 'fp16' : 'fp32') : 'none'; } catch (e) { gpu = 'none'; }
+        if (file && !aiRunning) { if (gpu !== 'none' && Math.min(vw, vh) <= AI_MAX_SHORT && mode === 'fast') mode = 'ai'; paint(); }
+      })();
       const body = el('<div></div>'); container.appendChild(body);
       const LOOKS = { natural: 'unsharp=5:5:0.5:5:5:0.0', sharper: 'unsharp=5:5:0.9:5:5:0.0' };
       function size(short) { // the shorter side becomes 720 / 1080, the shape stays the same (a 9:16 phone video becomes 720 × 1280)
@@ -582,7 +589,7 @@
       function paint() {
         body.innerHTML = '';
         if (!file) {
-          body.appendChild(el('<div class="note">Make a small, blurry video bigger and cleaner — <b>360p → 720p HD</b> (or 1080p). Free, runs inside your browser, your video is never uploaded. The sound and the frame rate stay the same. <b>Honest note:</b> no tool can bring back detail that was never recorded; this removes blocky compression noise, enlarges with a high-quality filter and sharpens gently, so the picture looks clearly cleaner on a big screen.</div>'));
+          body.appendChild(el('<div class="note">Make a small, blurry video bigger and cleaner — <b>360p → 720p HD</b>, 1080p, 2K or 4K. Free, runs inside your browser, your video is never uploaded. The sound and the frame rate stay the same. <b>Honest note:</b> online “AI enhancers” run on paid GPU servers; this one is free and runs in your browser, so it cannot invent new detail — a 4K file made from a 360p video is sharper and cleaner on a big screen, but it is not real 4K footage. No tool can bring back detail that was never recorded; this removes blocky compression noise, enlarges with a high-quality filter and sharpens gently, so the picture looks clearly cleaner on a big screen.</div>'));
           mountUploader(body, {
             accept: 'video/*', label: 'Drop a video here, or tap to choose', sublabel: 'MP4, MOV, WebM, MKV — best for videos up to a few minutes',
             onAdd: async function (fl) {
@@ -590,6 +597,7 @@
               const t = document.createElement('video'); t.preload = 'metadata'; t.src = url;
               try { await waitMeta(t); vw = t.videoWidth; vh = t.videoHeight; dur = t.duration || 0; } catch (e) { file = null; paint(); errBox(body, e.message); return; }
               if (Math.min(vw, vh) >= 720) target = 1080;
+              mode = (gpu !== 'none' && gpu !== 'checking' && Math.min(vw, vh) <= AI_MAX_SHORT) ? 'ai' : 'fast';
               paint();
             }
           });
@@ -599,18 +607,34 @@
         body.appendChild(videoEl(url));
         const short = Math.min(vw, vh);
         body.appendChild(el('<div class="note">Your video: <b>' + vw + ' × ' + vh + '</b> (' + short + 'p)' + (dur ? ' · ' + Math.floor(dur / 60) + ':' + ('0' + Math.round(dur % 60)).slice(-2) + ' long' : '') + '</div>'));
+        const aiOk = gpu !== 'none' && gpu !== 'checking', aiFits = short <= AI_MAX_SHORT;
+        const mk = el('<div class="filter-row" style="margin-top:12px;flex-wrap:wrap;"></div>');
+        [['ai', '🚀 AI — maximum quality'], ['fast', '⚡ Fast — all devices']].forEach(function (p) { mk.appendChild(el('<button class="filter-chip ' + (mode === p[0] ? 'active' : '') + '" data-m="' + p[0] + '">' + p[1] + '</button>')); });
+        mk.addEventListener('click', function (e) { const b = e.target.closest('[data-m]'); if (!b || aiRunning) return; mode = b.getAttribute('data-m'); paint(); });
+        body.appendChild(mk);
+        if (mode === 'ai') {
+          body.appendChild(el('<div class="note" id="veAiNote">' + (gpu === 'checking' ? 'Checking whether this device can run the AI…' : !aiOk ? '<span style="color:#C92A2A">This browser/device has no WebGPU, so the AI cannot run here. Use <b>Fast</b>, or open this page in Chrome / Edge on a computer (or a recent Android Chrome).</span>' : !aiFits ? '<span style="color:#C92A2A">The AI mode is for small or blurry videos (up to ' + AI_MAX_SHORT + 'p on this device) — yours is ' + short + 'p, which would be very slow and may run out of memory. Use <b>Fast</b> for this video.</span>' : '<b>Real-ESRGAN</b> (open-source AI) rebuilds sharp edges and removes blocky compression — clearly better than normal enlarging on low-quality video. It runs on your own graphics chip; the video is <b>never uploaded</b>. First use downloads the AI (about ' + (gpu === 'fp16' ? '2.4' : '4.9') + ' MB + 22 MB engine, then it is remembered). Needs a modern Chrome / Edge. <b>Slow:</b> every frame is processed, so tap <b>Try first 3 seconds</b> to see the quality and the speed of your device before the full video. Keep this page open and the screen on.') + '</div>'));
+        }
         const chips = el('<div class="filter-row" style="margin-top:12px;flex-wrap:wrap;"></div>');
-        [[720, '720p HD'], [1080, '1080p Full HD']].forEach(function (p) { chips.appendChild(el('<button class="filter-chip ' + (target === p[0] ? 'active' : '') + '" data-t="' + p[0] + '">' + p[1] + '</button>')); });
+        [[720, '720p HD'], [1080, '1080p Full HD'], [1440, '2K (1440p)'], [2160, '4K (2160p)']].forEach(function (p) { chips.appendChild(el('<button class="filter-chip ' + (target === p[0] ? 'active' : '') + '" data-t="' + p[0] + '">' + p[1] + '</button>')); });
         chips.addEventListener('click', function (e) { const b = e.target.closest('[data-t]'); if (!b) return; target = +b.getAttribute('data-t'); paint(); });
         body.appendChild(chips);
         const lk = el('<div class="filter-row" style="margin-top:8px;flex-wrap:wrap;"></div>');
         [['natural', 'Natural'], ['sharper', 'Sharper']].forEach(function (p) { lk.appendChild(el('<button class="filter-chip ' + (look === p[0] ? 'active' : '') + '" data-l="' + p[0] + '">' + p[1] + '</button>')); });
         lk.addEventListener('click', function (e) { const b = e.target.closest('[data-l]'); if (!b) return; look = b.getAttribute('data-l'); paint(); });
-        body.appendChild(lk);
-        const t = size(target), warn = short >= target ? ' — <span style="color:#C92A2A">your video is already ' + short + 'p; this size is not bigger, so little will change. Choose ' + (target === 720 ? '1080p' : 'a smaller size or use another tool') + '.</span>' : '';
-        body.appendChild(el('<div class="note" id="veOut">New size: <b>' + t.w + ' × ' + t.h + '</b> px' + warn + (file.size > 400 * 1048576 ? '<br><span style="color:#C92A2A">This file is large (' + Math.round(file.size / 1048576) + ' MB) — a browser may run out of memory. Try a shorter clip.</span>' : '') + '</div>'));
-        const row = el('<div class="btn-row"></div>'); const btn = el('<button class="btn">✨ Enhance & download</button>');
-        btn.onclick = doEnhance; row.appendChild(btn); body.appendChild(row);
+        if (mode !== 'ai') body.appendChild(lk);
+        const t = size(target), warn = short >= target ? ' — <span style="color:#C92A2A">your video is already ' + short + 'p; this size is not bigger, so little will change. Choose ' + (target === 720 ? '1080p' : target === 1080 ? '2K or 4K' : 'a different tool — this video is already very large') + '.</span>' : '';
+        body.appendChild(el('<div class="note" id="veOut">New size: <b>' + t.w + ' × ' + t.h + '</b> px' + warn + (target >= 1440 ? '<br><span style="color:#B45309">⏱ ' + (target === 2160 ? '4K' : '2K') + ' is heavy work for a browser: roughly ' + Math.max(1, Math.round((dur || 10) * (target === 2160 ? 10 : 3) / 60)) + '–' + Math.max(2, Math.round((dur || 10) * (target === 2160 ? 25 : 9) / 60)) + ' minutes on a computer, slower on a phone. Keep this page open and the screen on. Best for clips up to about 20 seconds; for longer videos use 1080p. The file will also be large' + (dur && dur > 60 ? ' — this clip is over a minute, so it may run out of memory' : '') + '.</span>' : '') + (file.size > 400 * 1048576 ? '<br><span style="color:#C92A2A">This file is large (' + Math.round(file.size / 1048576) + ' MB) — a browser may run out of memory. Try a shorter clip.</span>' : '') + '</div>'));
+        const row = el('<div class="btn-row"></div>');
+        if (mode === 'ai') {
+          const usable = aiOk && aiFits;
+          const b1 = el('<button class="btn btn-secondary"' + (usable ? '' : ' disabled') + '>▶ Try first 3 seconds</button>'); b1.onclick = function () { doAi(3); };
+          const b2 = el('<button class="btn"' + (usable ? '' : ' disabled') + '>🚀 Enhance full video</button>'); b2.onclick = function () { doAi(null); };
+          row.appendChild(b1); row.appendChild(b2);
+        } else {
+          const btn = el('<button class="btn">✨ Enhance & download</button>'); btn.onclick = doEnhance; row.appendChild(btn);
+        }
+        body.appendChild(row);
       }
       async function doEnhance() {
         const prog = mountProgress(body);
@@ -619,7 +643,7 @@
           const t = size(target);
           // mild clean-up of blocky compression → high-quality enlarge → gentle sharpen; frame rate and sound are kept
           const vf = 'hqdn3d=1.2:1.2:3:3,scale=' + t.w + ':' + t.h + ':flags=lanczos+accurate_rnd,' + LOOKS[look] + ',format=yuv420p';
-          const enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+          const enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', (target >= 1440 ? '20' : '18'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
           const mk = function (i, o) { return ['-i', i, '-vf', vf, '-map', '0:v:0', '-map', '0:a?'].concat(enc, ['-c:a', 'copy', o]); };
           const mk2 = function (i, o) { return ['-i', i, '-vf', vf, '-map', '0:v:0', '-map', '0:a?'].concat(enc, ['-c:a', 'aac', '-b:a', '160k', o]); };
           const data = await runFfmpeg(file, { withAudio: mk, noAudio: mk2 }, 'out.mp4', prog, 'Enhancing');
@@ -627,6 +651,42 @@
           prog.set(100, 'Done'); prog.remove();
           mountResult(body, 'Done — enhanced video (' + t.w + ' × ' + t.h + ', ' + (data.length / 1048576).toFixed(1) + ' MB) downloaded. Compare it with the original on a big screen.');
         } catch (err) { prog.remove(); errBox(body, err.message || err); }
+      }
+      function doAi(seconds) {
+        aiRunning = true;
+        const prog = mountProgress(body);
+        const stop = el('<div class="btn-row"><button class="btn btn-secondary">✖ Cancel</button></div>'); body.appendChild(stop);
+        const id = Date.now();
+        const w = new Worker(new URL('libs/ai-upscale.worker.js?v=1', document.baseURI).href, { type: 'module' });
+        aiWorker = w;
+        const finish = function () { aiRunning = false; aiWorker = null; try { w.terminate(); } catch (e) { } prog.remove(); stop.remove(); };
+        stop.querySelector('button').onclick = function () { try { w.postMessage({ type: 'cancel', id: id }); } catch (e) { } setTimeout(function () { if (aiRunning) { finish(); errBox(body, 'Canceled.'); } }, 1500); };
+        const fmt = function (sec) { sec = Math.max(0, Math.round(sec)); return sec >= 60 ? Math.floor(sec / 60) + ' min ' + ('0' + (sec % 60)).slice(-2) + ' s' : sec + ' s'; };
+        w.onmessage = function (e) {
+          const m = e.data; if (m.id !== id) return;
+          if (m.type === 'progress') {
+            if (m.stage === 'model') prog.set(m.bytes ? m.loaded * 100 / m.bytes * 0.15 : 0, 'Downloading the AI model… ' + (m.bytes ? Math.round(m.loaded * 100 / m.bytes) + '%' : ''));
+            else if (m.stage === 'prepare') prog.set(16, 'Starting the AI on your graphics chip (first run compiles it, up to a minute)…');
+            else if (m.stage === 'frames') {
+              const total = m.total || (dur ? Math.round((seconds || dur) * 30) : 0), done = m.done || 0;
+              const left = (m.msPerFrame && total > done) ? ' · about ' + fmt((total - done) * m.msPerFrame / 1000) + ' left' : '';
+              prog.set(total ? 16 + Math.min(80, done / total * 80) : 30, 'Enhancing frame ' + done + (total ? ' of about ' + total : '') + left);
+            } else if (m.stage === 'finish') prog.set(98, 'Finishing the file…');
+          } else if (m.type === 'done') {
+            finish();
+            const name = baseName(file) + '-' + target + 'p-AI' + (seconds ? '-first-' + seconds + 's' : '') + '.' + m.ext;
+            const blob = new Blob([m.blob], { type: m.ext === 'mp4' ? 'video/mp4' : 'video/webm' });
+            downloadBlob(blob, name);
+            const spf = m.msPerFrame ? Math.round(m.msPerFrame) + ' ms per frame on this device' : '';
+            mountResult(body, 'Done — AI-enhanced video (' + m.width + ' × ' + m.height + ', ' + (blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB') + ') downloaded' + (spf ? ' · ' + spf : '') + '.' + (seconds && dur > seconds ? ' This was only the first ' + seconds + ' seconds — if it looks good, tap <b>Enhance full video</b> (about ' + fmt(dur * 30 * (m.msPerFrame || 300) / 1000) + ' at 30 frames per second).' : ''));
+          } else if (m.type === 'error') {
+            finish();
+            errBox(body, m.message === 'NO_WEBGPU' ? 'This browser has no WebGPU, so the AI cannot run. Use Fast mode, or Chrome / Edge on a computer.' : m.message);
+          }
+        };
+        w.onerror = function () { finish(); errBox(body, 'The AI engine could not start (check your internet connection and use Chrome / Edge). You can still use Fast mode.'); };
+        prog.set(1, 'Loading the AI engine…');
+        w.postMessage({ type: 'run', id: id, file: file, shortTarget: target, seconds: seconds, modelBase: new URL('libs/models/', document.baseURI).href });
       }
       paint();
     }
