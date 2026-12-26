@@ -160,5 +160,33 @@
     return { good: good / trials, bad: bad / trials, none: none / trials, avgRounds: rounds / trials };
   }
 
-  return { agentRel, agentSim, coerceCell, coerceRows, code128Values, code128Modules, ean13, eanCheckDigit, toRoman, fromRoman, toCsv, csvField, detectDelimiter, safeSheetName, stackRows, sameHeader, C128 };
+  /* ---------- Memory vault helpers (notes kept only in the visitor's own browser) ---------- */
+  const MEM_MAX = 2000;
+  function memClean(n) {
+    if (!n || typeof n !== 'object') return null;
+    const t = String(n.t == null ? '' : n.t).trim().slice(0, 200), x = String(n.x == null ? '' : n.x).slice(0, 5000);
+    if (!t && !x.trim()) return null;
+    const ok = (d) => (typeof d === 'string' && !isNaN(Date.parse(d)) ? d : null);
+    return { id: String(n.id || '').slice(0, 40) || ('n' + Math.random().toString(36).slice(2, 10)), t: t || x.trim().slice(0, 40), x, g: String(n.g || '').trim().slice(0, 30), c: ok(n.c) || new Date().toISOString(), u: ok(n.u) || ok(n.c) || new Date().toISOString() };
+  }
+  // Import: accepts our own export ({v:1, notes:[...]}) or a bare array; merges by id, keeps the newer copy.
+  function memImport(json, existing) {
+    let data; try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return { ok: false, code: 'json' }; }
+    const arr = Array.isArray(data) ? data : data && Array.isArray(data.notes) ? data.notes : null;
+    if (!arr) return { ok: false, code: 'shape' };
+    const map = new Map((existing || []).map((n) => [n.id, n])); let added = 0, updated = 0, skipped = 0;
+    arr.forEach((raw) => {
+      const n = memClean(raw); if (!n) { skipped++; return; }
+      const old = map.get(n.id);
+      if (!old) { if (map.size >= MEM_MAX) { skipped++; return; } map.set(n.id, n); added++; }
+      else if (Date.parse(n.u) > Date.parse(old.u)) { map.set(n.id, n); updated++; } else skipped++;
+    });
+    return { ok: true, notes: Array.from(map.values()), added, updated, skipped };
+  }
+  function memSearch(notes, q, tag) {
+    q = String(q || '').trim().toLowerCase();
+    return notes.filter((n) => (!tag || n.g === tag) && (!q || (n.t + ' ' + n.x + ' ' + n.g).toLowerCase().indexOf(q) >= 0)).sort((a, b) => Date.parse(b.u) - Date.parse(a.u));
+  }
+
+  return { memClean, memImport, memSearch, agentRel, agentSim, coerceCell, coerceRows, code128Values, code128Modules, ean13, eanCheckDigit, toRoman, fromRoman, toCsv, csvField, detectDelimiter, safeSheetName, stackRows, sameHeader, C128 };
 }));

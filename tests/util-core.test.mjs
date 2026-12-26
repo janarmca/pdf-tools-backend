@@ -87,4 +87,17 @@ ok(U.coerceCell('9876543210') === 9876543210, 'ten-digit number kept exactly');
   ok(U.agentSim({ ...base, reviewer: true, catchRate: 1, falseReject: 1 }).none === 1, 'reviewer that rejects everything: endless loop, no answer');
   ok(U.agentSim({ ...base, clearSpec: false }).good < r1.good - 0.1, 'unclear task lowers the right-answer share');
 }
+// ---- memory vault helpers ----
+{
+  const A = { id: 'a', t: 'idea', x: 'build a tamil tool', g: 'idea', c: '2026-12-01T00:00:00Z', u: '2026-12-01T00:00:00Z' };
+  const B = { id: 'b', t: 'Aadhaar reminder', x: 'renew', g: 'work', c: '2026-12-02T00:00:00Z', u: '2026-12-02T00:00:00Z' };
+  ok(U.memClean({}) === null && U.memClean({ t: ' ', x: '  ' }) === null, 'empty notes are dropped');
+  ok(U.memClean({ x: 'x'.repeat(9000) }).x.length === 5000 && U.memClean({ t: 't'.repeat(500), x: 'a' }).t.length === 200, 'size limits');
+  ok(U.memImport('not json', []).code === 'json' && U.memImport('{"a":1}', []).code === 'shape', 'bad files are refused');
+  const r = U.memImport({ v: 1, notes: [A, B, { bad: 1 }] }, []);
+  ok(r.ok && r.added === 2 && r.skipped === 1 && r.notes.length === 2, 'import adds valid notes and skips junk');
+  const r2 = U.memImport([{ ...A, x: 'newer text', u: '2026-12-05T00:00:00Z' }, { ...B, x: 'older', u: '2026-11-01T00:00:00Z' }], r.notes);
+  ok(r2.updated === 1 && r2.skipped === 1 && r2.notes.find((n) => n.id === 'a').x === 'newer text' && r2.notes.find((n) => n.id === 'b').x === 'renew', 're-import keeps the newer copy');
+  ok(U.memSearch(r.notes, 'TAMIL', '').length === 1 && U.memSearch(r.notes, '', 'work')[0].id === 'b' && U.memSearch(r.notes, '', '')[0].id === 'b', 'search is case-insensitive, tag filter works, newest first');
+}
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } console.log('ALL UTIL-CORE TESTS PASS');

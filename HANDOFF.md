@@ -704,3 +704,9 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 - `agentfail`: the 14 MAST failure modes + % exactly as in Cemri et al. (arXiv 2503.13657 v3, NeurIPS 2025), Tamil summaries/fixes are ours. Research-direction line lists topics only (no predictions). `agentrel`/`agentsim`: logic in `util-core.js` (`agentRel`, `agentSim`, seeded, tested in tests/util-core.test.mjs); sim rules (unclear task −25% accuracy, 15% repeat work, 40-round hard stop) are OUR assumptions and are stated on the page. `agentbrief`: fixed template.
 - Only fact quoted from Anthropic: multi-agent research system ≈15× tokens of a chat (their engineering post). No AI is used by any of these tools; nothing is uploaded.
 - Registered like UPDATE_111 (+ `?v=20261226b`, sw v141, SEO EN/TA, posters, promo-news `ai-agents-lab` from 2026-12-29). Browser-tested headless; not on real phones.
+
+## UPDATE_113 — memoryvault (நினைவுப் பெட்டகம்) + futureready (எதிர்காலத் தயாரிப்பு)
+- User request (26 Dec): people will forget ideas → a place to save memories; and write "if these future changes happen, how to face them" (not whether they will happen).
+- `memoryvault`: notes in localStorage key `pti_memvault_v1` ONLY (never uploaded), search/tag/edit/delete, JSON backup + restore + TXT export; logic `memClean/memImport/memSearch` in util-core.js (tested). Honest warning on page: clearing browser data loses notes → backup.
+- `futureready`: 8 scenarios (paid tools, job change, forgetting, fake info, scams, privacy, lock-out, learning gap) with early signs + tick-list (key `pti_futureready_v1`) and "save to vault". Worded as possibilities, NOT predictions. India-specific facts used: helpline 1930 and cybercrime.gov.in.
+- New group "நினைவு & எதிர்காலம்", SEO EN/TA, posters, promo-news `memory-future` (from 2026-12-30), sw v142, `?v=20261226c`. Browser-tested headless (save/search/persist/backup/delete/restore, tick, save-to-vault).

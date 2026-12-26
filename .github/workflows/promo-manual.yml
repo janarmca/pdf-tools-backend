@@ -284,7 +284,7 @@ on:
           - 'uzhavartools — உழவர் கருவிப்பெட்டி / Farmer Toolbox'
           - 'iyarkai — இயற்கை விவசாயம் — இடுபொருள் / Organic Farming Inputs (Iyarkai)'
       tool_utility:
-        description: 'Everyday tools (23) — pick one, or leave (none)'
+        description: 'Everyday tools (25) — pick one, or leave (none)'
         type: choice
         default: '(none)'
         options:
@@ -312,6 +312,8 @@ on:
           - 'agentrel — AI agent நம்பகத்தன்மை கணிப்பான் / AI Agent Chain Reliability & Cost'
           - 'agentbrief — AI ஒப்படைப்புக் குறிப்பு / AI Hand-off Brief Builder'
           - 'agentsim — இரு AI கூட்டு மாதிரி / Two-AI Teamwork Simulator'
+          - 'memoryvault — நினைவுப் பெட்டகம் / Memory Vault'
+          - 'futureready — எதிர்காலத் தயாரிப்பு / If It Happens'
       privacy:
         description: 'YouTube only: public (normal) or private (test). Facebook / Instagram posts are always public.'
         type: choice

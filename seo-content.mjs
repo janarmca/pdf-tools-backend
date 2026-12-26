@@ -725,6 +725,22 @@ export const SEO_EXTRA = {
     uses: ['Internal stock and shelf labels', 'Labelling boxes, files and assets', 'Practice or demo EAN-13 codes', 'Barcodes for invoices and delivery slips'],
     faqs: [['Can I sell products with a barcode made here?', 'An EAN-13 number used in shops must be allotted through GS1 India. This tool only draws the barcode for the number you give; for your own internal use Code 128 is enough.'], ['Does it support Tamil text?', 'No. Code 128 holds English letters, digits and symbols only. Use the QR Code tool for Tamil.'], ['Is anything uploaded?', 'No. The barcode is drawn in your browser.'], ['Will every scanner read it?', 'Test a printed copy with your own scanner first, and keep a white margin around the code.']]
   },
+  memoryvault: {
+    title: 'Memory Vault — Private Notes for Ideas and Lessons (Stored on Your Device) | PDF Tools India',
+    desc: 'A free private notebook for ideas, lessons and memories. Notes stay in your own browser, with search, tags and backup/restore. No sign-up.',
+    intro: 'Good ideas are easy to lose. Write them here with a title, a note and a tag, search them later and keep a backup file. The notes are stored only in your own browser on this device and are never uploaded. Because they live in the browser, clearing browsing data or changing device removes them, so download a backup regularly and restore it when needed.',
+    steps: ['Open Memory Vault.', 'Write a title and note, pick a tag and save.', 'Search later, and download a backup file now and then.'],
+    uses: ['Keeping ideas before you forget them', 'Writing down what you learned each week', 'Family and work reminders', 'Moving notes between devices with a backup file'],
+    faqs: [['Where are my notes stored?', 'Only in your browser on this device. They are not sent to our servers.'], ['How do I avoid losing them?', 'Use Backup (JSON) regularly and restore it on any device with Restore backup.']]
+  },
+  futureready: {
+    title: 'If It Happens — A Checklist for Possible Future Problems (AI, Scams, Costs, Privacy) | PDF Tools India',
+    desc: 'Possible future changes such as paid tools, job changes, fake information and scams, each with an early-signs list and what to do if it happens. Free checklist.',
+    intro: 'This is preparation, not prediction. We do not say these things will happen. For each possible challenge — free tools becoming paid, jobs changing, forgetting skills, fake information, scams, privacy loss, account lock-outs and the learning gap in families — you get early signs and a practical checklist of what to do if it happens. Tick the steps you have done and save any checklist to your Memory Vault. Ticks are stored only in your browser.',
+    steps: ['Open If It Happens.', 'Open a challenge and read the early signs.', 'Tick the steps you complete and save the checklist if you wish.'],
+    uses: ['Making a personal back-up plan', 'Talking about online safety with family', 'Reviewing your skills and savings buffer', 'Teaching children to check information'],
+    faqs: [['Are these predictions?', 'No. They are possibilities to prepare for, written as general advice.'], ['Is my progress uploaded?', 'No. It stays in your browser.']]
+  },
   agentfail: {
     title: 'How Multi-Agent AI Systems Fail — 14 Failure Modes Explained (MAST) | PDF Tools India',
     desc: 'The 14 failure modes of multi-agent LLM systems from the UC Berkeley MAST study, in three groups, each with a practical way to prevent it. Free.',

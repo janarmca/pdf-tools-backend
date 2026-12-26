@@ -4571,4 +4571,106 @@
   };
 
 
+  /* =====================================================================
+   * UPDATE_113 — memoryvault (நினைவுப் பெட்டகம்) + futureready (எதிர்காலத் தயாரிப்பு)
+   * Notes live ONLY in this browser (localStorage). Nothing is uploaded.
+   * ===================================================================== */
+  const MV_KEY = 'pti_memvault_v1', FR_KEY = 'pti_futureready_v1';
+  function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  const mvLoad = () => (lsGet(MV_KEY, []) || []).map((n) => uc().memClean(n)).filter(Boolean);
+  const mvSave = (a) => lsSet(MV_KEY, a);
+
+  TOOL_IMPL.memoryvault = {
+    mount(body) {
+      const root = B_root(body); let notes = mvLoad(), editing = null, q = '', tag = '';
+      const TAGS = ['', 'idea', 'learning', 'work', 'family', 'money', 'other'], TL = { '': 'அனைத்தும்', idea: '💡 யோசனை', learning: '📚 கற்றது', work: '💼 வேலை', family: '👪 குடும்பம்', money: '💰 பணம்', other: '📌 மற்றவை' };
+      root.innerHTML = purpose('இது எதற்கு? மறந்துவிடக்கூடிய யோசனைகள், கற்றவை, முடிவுகள், நினைவுகளை எழுதி வைக்க. உங்கள் குறிப்புகள் உங்கள் மொபைல்/கணினியின் உலாவியிலேயே இருக்கும்; எங்கள் சேவையகத்துக்கு எதுவும் போகாது.', 'A private notebook for ideas, lessons and memories — stored only in your own browser.') +
+        '<div class="cx-info">⚠ உலாவித் தரவை (browsing data) அழித்தாலோ வேறு சாதனத்துக்கு மாறினாலோ குறிப்புகள் போய்விடும். அடிக்கடி <b>⬇ காப்புப் பிரதி (Backup)</b> எடுத்து வையுங்கள்.</div>' +
+        '<div class="cx-f"><label>' + T('தலைப்பு', 'Title') + '</label><input type="text" data-k="t" maxlength="200"></div>' +
+        '<div class="cx-f"><label>' + T('குறிப்பு', 'Note') + '</label><textarea class="cxb-ta" rows="5" data-k="x" maxlength="5000"></textarea></div>' +
+        '<div class="cx-f"><label>' + T('வகை', 'Tag') + '</label><select data-k="g">' + TAGS.slice(1).map((g) => '<option value="' + g + '">' + TL[g] + '</option>').join('') + '</select></div>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-op="save">💾 ' + T('சேமி', 'Save') + '</button><button type="button" class="cx-btn sec" data-op="clear">✖ ' + T('படிவத்தை அழி', 'Clear form') + '</button></div><div data-k="msg"></div><hr>' +
+        '<div class="cx-f"><label>' + T('தேடு', 'Search') + '</label><input type="text" data-k="q" placeholder="🔎"></div><div data-k="tabs"></div><div data-k="list"></div>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn sec" data-op="bk">⬇ ' + T('காப்புப் பிரதி (JSON)', 'Backup (JSON)') + '</button><button type="button" class="cx-btn sec" data-op="txt">⬇ ' + T('உரைக் கோப்பு', 'Text file') + '</button>' +
+        '<label class="cx-btn sec" style="cursor:pointer">⬆ ' + T('காப்புப் பிரதியை ஏற்று', 'Restore backup') + '<input type="file" accept=".json,application/json" data-k="imp" style="display:none"></label></div><div data-k="msg2"></div>';
+      const msg = $(root, '[data-k=msg]'), msg2 = $(root, '[data-k=msg2]'), F = (k) => $(root, '[data-k=' + k + ']');
+      function persist() { if (!mvSave(notes)) msg.innerHTML = msgHtml('சேமிக்க முடியவில்லை — உலாவியில் இடம் இல்லை அல்லது private mode. காப்புப் பிரதி எடுக்கவும்.'); }
+      function paint() {
+        F('tabs').innerHTML = tabsHtml(TAGS.map((g) => [g || 'all', TL[g]]), tag || 'all');
+        bindTabs(F('tabs'), (t) => { tag = t === 'all' ? '' : t; paint(); });
+        const items = uc().memSearch(notes, q, tag);
+        F('list').innerHTML = '<div class="cx-small">' + items.length + ' / ' + notes.length + ' குறிப்புகள்</div>' + items.map((n) =>
+          '<div class="cx-res"><div class="lbl">' + esc(TL[n.g] || '') + ' · ' + esc(n.u.slice(0, 10)) + '</div><div class="big" style="font-size:1.05em">' + esc(n.t) + '</div><div class="sub" style="white-space:pre-wrap">' + esc(n.x) + '</div>' +
+          '<div class="cx-actions"><button type="button" class="cx-btn sec" data-ed="' + esc(n.id) + '">✏️</button><button type="button" class="cx-btn sec" data-del="' + esc(n.id) + '">🗑</button></div></div>').join('');
+        $$(F('list'), '[data-ed]').forEach((b) => { b.onclick = () => { const n = notes.find((z) => z.id === b.dataset.ed); if (!n) return; editing = n.id; F('t').value = n.t; F('x').value = n.x; F('g').value = n.g || 'other'; F('t').focus(); msg.innerHTML = '<div class="cx-ok">திருத்தும் முறை — மாற்றி "சேமி" தட்டவும்.</div>'; }; });
+        $$(F('list'), '[data-del]').forEach((b) => { b.onclick = () => { if (!confirm('இந்தக் குறிப்பை நீக்கவா? மீட்க முடியாது.')) return; notes = notes.filter((z) => z.id !== b.dataset.del); persist(); paint(); }; });
+      }
+      F('q').oninput = B_safe(function () { q = this.value; paint(); });
+      $(root, '[data-op=clear]').onclick = () => { editing = null; F('t').value = ''; F('x').value = ''; msg.innerHTML = ''; };
+      $(root, '[data-op=save]').onclick = B_safe(() => {
+        const t = F('t').value.trim(), x = F('x').value;
+        if (!t && !x.trim()) { msg.innerHTML = msgHtml('தலைப்பு அல்லது குறிப்பை எழுதவும்.'); return; }
+        const now = new Date().toISOString(), old = editing && notes.find((n) => n.id === editing);
+        if (!old && notes.length >= 2000) { msg.innerHTML = msgHtml('2000 குறிப்புகள் வரம்பு எட்டிவிட்டது. பழையவற்றை நீக்கவும்.'); return; }
+        const n = uc().memClean({ id: old ? old.id : undefined, t, x, g: F('g').value, c: old ? old.c : now, u: now });
+        notes = old ? notes.map((z) => (z.id === old.id ? n : z)) : notes.concat([n]); editing = null; F('t').value = ''; F('x').value = ''; msg.innerHTML = '<div class="cx-ok">✅ சேமிக்கப்பட்டது</div>'; persist(); paint();
+      });
+      $(root, '[data-op=bk]').onclick = B_safe(() => { if (!notes.length) { msg2.innerHTML = msgHtml('காப்புப் பிரதி எடுக்க குறிப்புகள் இல்லை.'); return; } B_download(JSON.stringify({ v: 1, app: 'pdftoolsindia-memory-vault', notes }, null, 1), 'memory-vault-backup.json', 'application/json'); });
+      $(root, '[data-op=txt]').onclick = B_safe(() => { if (!notes.length) { msg2.innerHTML = msgHtml('குறிப்புகள் இல்லை.'); return; } B_download(uc().memSearch(notes, '', '').map((n) => '# ' + n.t + '  [' + (n.g || '-') + ', ' + n.u.slice(0, 10) + ']\n' + n.x).join('\n\n---\n\n'), 'memory-vault.txt', 'text/plain;charset=utf-8'); });
+      F('imp').onchange = B_safe(async function () {
+        const f = this.files[0]; if (!f) return; if (f.size > 8 * 1024 * 1024) { msg2.innerHTML = msgHtml('கோப்பு மிகப் பெரியது.'); return; }
+        const r = uc().memImport(await f.text(), notes); this.value = '';
+        if (!r.ok) { msg2.innerHTML = msgHtml(r.code === 'json' ? 'இது சரியான JSON கோப்பு இல்லை.' : 'இது இந்தக் கருவியின் காப்புப் பிரதி போலத் தெரியவில்லை.'); return; }
+        notes = r.notes; persist(); paint(); msg2.innerHTML = '<div class="cx-ok">✅ புதியவை ' + r.added + ', புதுப்பிக்கப்பட்டவை ' + r.updated + ', தவிர்க்கப்பட்டவை ' + r.skipped + '</div>';
+      });
+      paint();
+    }
+  };
+
+  // Each item: [id, title, what it could mean, early signs, if it happens → steps]. These are possibilities to prepare for, NOT predictions.
+  const FR = [
+    ['paid', '💳 இன்று இலவசமாக உள்ளவை கட்டணமாகலாம்', 'இப்போது இலவசமாகக் கிடைக்கும் செயலிகள், AI வசதிகள், சேமிப்பிடங்கள் பின்னாளில் சந்தாவுக்கு மாறலாம்.', ['"இலவசத் திட்டம்" வரம்புகள் குறைதல்', 'திடீர் விலை உயர்வு அறிவிப்புகள்'],
+      ['உங்கள் கோப்புகள், புகைப்படங்கள், தொடர்புகளை உங்கள் சொந்தச் சாதனத்திலும் ஒரு வெளிப்புற இடத்திலும் காப்புப் பிரதி வையுங்கள்.', 'முக்கிய ஆவணங்களை PDF / JPG / CSV போன்ற திறந்த வடிவங்களில் வையுங்கள்.', 'நீங்கள் தினமும் பயன்படுத்தும் கருவிகளின் பட்டியலை எழுதுங்கள்; ஒவ்வொன்றுக்கும் மாற்று ஒன்றைத் தெரிந்து வையுங்கள்.', 'மாதச் செலவுக்கு ஒரு உச்சவரம்பு வையுங்கள்; பயன்படுத்தாத சந்தாக்களை நிறுத்துங்கள்.', 'உங்கள் சாதனத்திலேயே இயங்கும் கருவிகளைத் தெரிந்துகொள்ளுங்கள் (இந்தத் தளத்தின் கருவிகள் அப்படிப்பட்டவை).']],
+    ['work', '🛠 வேலைகளின் தன்மை மாறலாம்', 'திரும்பத் திரும்பச் செய்யும் அலுவலக வேலைகளில் AI-யின் பங்கு கூடலாம்; எந்த வேலை எப்படி மாறும் என்பது உறுதியில்லை.', ['உங்கள் துறையில் புதிய AI கருவிகள் பயன்பாட்டுக்கு வருதல்', 'வேலை விவரங்களில் "AI பயன்படுத்தத் தெரிந்தவர்" என்ற தேவை'],
+      ['உங்கள் வேலையில் திரும்பத் திரும்ப வருவன எவை, முடிவு எடுக்க வேண்டியவை எவை என இரண்டாகப் பிரித்து எழுதுங்கள்.', 'AI-க்கு வேலை சொல்லவும், அதன் முடிவைச் சரிபார்க்கவும் கற்றுக்கொள்ளுங்கள்.', 'நேரடி அனுபவம், நம்பிக்கை, உள்ளூர் உறவுகள், தீர்ப்பளிக்கும் திறன் போன்றவற்றை வளர்த்துக்கொள்ளுங்கள்.', 'குறைந்தது சில மாதச் செலவுக்கான சேமிப்பை வைத்திருங்கள்.', 'ஒரே வருமான வழியை மட்டும் நம்பாமல் ஒரு துணைத் திறனைக் கற்றுக்கொள்ளுங்கள்.']],
+    ['forget', '🧠 AI-யையே நம்பி நாமே மறந்துவிடலாம்', 'எல்லாவற்றையும் AI செய்யும்போது நாம் கற்றதையும் சிந்தித்ததையும் மறக்க வாய்ப்புண்டு.', ['சாதாரணக் கணக்கு, எழுத்து, வழிகளுக்கும் AI-யைக் கேட்கத் தொடங்குதல்', 'நேற்றுத் தோன்றிய யோசனை இன்று நினைவில் இல்லாமை'],
+      ['யோசனைகளையும் கற்றவற்றையும் உடனே "நினைவுப் பெட்டகம்" கருவியில் எழுதி வையுங்கள்.', 'வாரத்தில் ஒருமுறை AI இல்லாமல் ஒரு வேலையைச் செய்து பழகுங்கள் (கணக்கு, கடிதம், வரைபடம்).', 'AI தந்த பதிலை உங்கள் சொற்களில் ஒரு வரியில் சுருக்கி எழுதுங்கள்.', 'மாதமொருமுறை பழைய குறிப்புகளைத் திரும்பப் படியுங்கள்.']],
+    ['fake', '🎭 போலித் தகவல்கள், போலிக் குரல்/படம்', 'AI தவறாகவும் எழுதலாம், போலிக் குரல்/படம்/வீடியோவும் உருவாக்கப்படலாம்.', ['அவசரமாகப் பணம் கேட்கும் செய்தி/அழைப்பு', 'அதிர்ச்சியூட்டும் ஆனால் மூலம் இல்லாத செய்தி'],
+      ['முக்கிய தகவலை இரண்டு நம்பகமான மூலங்களில் சரிபாருங்கள் (அரசுத் தளம், அதிகாரப்பூர்வ அறிவிப்பு).', 'பணம் கேட்கும் அழைப்பு வந்தால் துண்டித்து, உங்களிடம் ஏற்கனவே உள்ள எண்ணில் நீங்களே திரும்ப அழையுங்கள்.', 'குடும்பத்துக்குள் ஒரு ரகசியக் குறிச்சொல் வைத்துக்கொள்ளுங்கள்.', 'AI கொடுத்த எண், சட்டம், மருந்து, தேதி போன்றவற்றை மூலத்தில் உறுதிசெய்த பின்பே பயன்படுத்துங்கள்.']],
+    ['scam', '📱 AI-யால் மேம்பட்ட மோசடிகள்', 'மோசடிச் செய்திகள் மேலும் நம்பகமாகத் தோன்றலாம்.', ['OTP, PIN, UPI "request" கேட்கும் அழைப்புகள்', 'லாபம் உறுதி என்ற விளம்பரங்கள்'],
+      ['OTP, PIN, கடவுச்சொல்லை யாருக்கும் சொல்லாதீர்கள் — வங்கியும் கேட்காது.', 'பணம் பெறுவதற்கு UPI PIN தேவையில்லை; PIN கேட்கப்பட்டால் அது மோசடி — நிறுத்துங்கள்.', 'இணைப்பைத் தட்டாமல், அதிகாரப்பூர்வத் தளத்தை நீங்களே தட்டச்சு செய்து திறங்கள்.', 'மோசடி நடந்தால் உடனே 1930 (இந்தியா சைபர் குற்ற உதவி எண்) அல்லது cybercrime.gov.in-ல் புகார் செய்யுங்கள்.']],
+    ['privacy', '🔒 தனியுரிமை இழப்பு', 'நாம் பகிரும் ஆவணங்கள், படங்கள், குரல் பிறரிடம் தங்கலாம்.', ['தேவையில்லாத அனுமதிகள் கேட்கும் செயலிகள்', 'ஆவணங்களைப் பதிவேற்றச் சொல்லும் தளங்கள்'],
+      ['முடிந்தவரை உங்கள் சாதனத்திலேயே செயல்படும் கருவிகளைப் பயன்படுத்துங்கள்.', 'ஆதார், PAN போன்றவற்றைப் பகிரும் முன் மறைக்கவும் (இந்தத் தளத்தில் அதற்கான கருவி உண்டு).', 'ஒவ்வொரு தளத்துக்கும் தனிக் கடவுச்சொல்; முடிந்தால் இரு-படிச் சரிபார்ப்பு.', 'படங்களில் உள்ள இடம்/சாதனத் தரவை (EXIF) நீக்கிப் பகிருங்கள்.']],
+    ['lockout', '🚪 கணக்கு முடங்குதல் / சேவை நிறுத்தம்', 'ஒரு கணக்கு பூட்டப்படலாம், சேவை மூடப்படலாம்; அதில் இருந்த தரவு இழக்கப்படலாம்.', ['"சேவை நிறுத்தப்படுகிறது" மின்னஞ்சல்கள்', 'கடவுச்சொல் மறந்து மீட்பு வழி இல்லாமை'],
+      ['முக்கியத் தரவை மாதமொருமுறை பதிவிறக்கி (export) வையுங்கள்.', 'ஒவ்வொரு கணக்குக்கும் மீட்பு மின்னஞ்சல் / எண்ணைச் சேருங்கள்.', 'ஒரே கணக்கை (எ.கா. ஒரே Gmail) எல்லாவற்றுக்கும் சார்ந்திருக்காதீர்கள்.', 'முக்கிய ஆவணங்களின் அச்சுப் பிரதி / PDF ஒன்றை வெளிப்புறச் சேமிப்பில் வையுங்கள்.']],
+    ['learn', '👨‍👩‍👧 குழந்தைகளும் பெரியவர்களும் பின்தங்குதல்', 'புதிய கருவிகளைக் கற்கும் வேகம் எல்லாருக்கும் ஒன்றல்ல.', ['வீட்டில் ஒருவருக்கு மட்டுமே செயலிகள் பயன்படுத்தத் தெரிதல்', 'பெரியவர்கள் மோசடியில் சிக்குதல்'],
+      ['வாரத்தில் ஒரு நாள் வீட்டில் ஒன்றாக ஒரு புதிய கருவியைக் கற்றுக்கொள்ளுங்கள்.', 'குழந்தைகளுக்குப் பதிலைச் சரிபார்க்கக் கற்றுக்கொடுங்கள் — "AI சொன்னது" என்பதற்காக நம்ப வேண்டாம் என்று.', 'பெரியவர்களுக்கு "OTP சொல்லாதே; சந்தேகமெனில் என்னிடம் கேள்" என்ற எளிய விதியைக் கற்பியுங்கள்.', 'எளிய தமிழில் வழிகாட்டும் கருவிகளைப் பகிருங்கள்.']]
+  ];
+  TOOL_IMPL.futureready = {
+    mount(body) {
+      const root = B_root(body); let ticks = lsGet(FR_KEY, {}) || {};
+      root.innerHTML = purpose('இது எதற்கு? எதிர்காலத்தில் நடக்கக்கூடிய மாற்றங்களால் வரும் பிரச்சனைகளை "நடந்தால் என்ன செய்வது" என்ற தயாரிப்புப் பட்டியலாகத் தர. நடக்குமா நடக்காதா என்பதல்ல கேள்வி — நடந்தால் எதிர்கொள்ளத் தயாராக இருப்பதே நோக்கம்.', 'Possible changes ahead and a checklist for each: if it happens, what to do. Preparation, not prediction.') +
+        '<div class="cx-info">ℹ இவை <b>நடக்கும் என்று நாங்கள் கணிக்கவில்லை</b>. சாத்தியமான சவால்களுக்கு முன்கூட்டியே தயாராகும் பொதுவான ஆலோசனைகள் மட்டுமே; உங்கள் சூழலுக்கு ஏற்ப மாற்றிக்கொள்ளுங்கள். சட்டம்/நிதி/மருத்துவ முடிவுகளுக்கு நிபுணரைக் கேளுங்கள்.</div><div data-k="prog"></div><div data-k="list"></div>' +
+        '<div class="cx-small">உங்கள் டிக் குறிகள் உங்கள் உலாவியில் மட்டுமே சேமிக்கப்படும்.</div>';
+      const total = FR.reduce((a, s) => a + s[4].length, 0);
+      function paint() {
+        const done = FR.reduce((a, s) => a + s[4].filter((_, i) => ticks[s[0] + i]).length, 0);
+        $(root, '[data-k=prog]').innerHTML = resCard(T('உங்கள் தயாரிப்பு', 'Your preparation'), done + ' / ' + total, Math.round(done / total * 100) + '% படிகள் முடிந்தன');
+        $(root, '[data-k=list]').innerHTML = FR.map((s) => '<details class="cx-res" style="padding:10px"' + (root.__open === s[0] ? ' open' : '') + ' data-id="' + s[0] + '"><summary style="font-weight:800;cursor:pointer">' + s[1] + ' <small>(' + s[4].filter((_, i) => ticks[s[0] + i]).length + '/' + s[4].length + ')</small></summary>' +
+          '<p>' + s[2] + '</p><div class="cx-small"><b>ஆரம்ப அறிகுறிகள்:</b> ' + s[3].join(' · ') + '</div><div style="margin-top:8px"><b>நடந்தால் செய்ய வேண்டியவை:</b></div>' +
+          s[4].map((st, i) => '<label class="cx-chk" style="display:block;margin:6px 0"><input type="checkbox" data-t="' + s[0] + i + '"' + (ticks[s[0] + i] ? ' checked' : '') + '> ' + st + '</label>').join('') +
+          '<div class="cx-actions"><button type="button" class="cx-btn sec" data-save="' + s[0] + '">💾 ' + T('நினைவுப் பெட்டகத்தில் சேமி', 'Save to Memory Vault') + '</button></div></details>').join('');
+        $$(root, 'input[data-t]').forEach((c) => { c.onchange = () => { ticks[c.dataset.t] = c.checked; lsSet(FR_KEY, ticks); const d = c.closest('details'); root.__open = d && d.dataset.id; paint(); }; });
+        $$(root, '[data-save]').forEach((b) => { b.onclick = B_safe(() => {
+          const s = FR.find((z) => z[0] === b.dataset.save), now = new Date().toISOString(), a = mvLoad();
+          a.push(uc().memClean({ t: 'தயாரிப்பு: ' + s[1].replace(/^\S+\s/, ''), x: s[4].map((x, i) => (ticks[s[0] + i] ? '[x] ' : '[ ] ') + x).join('\n'), g: 'idea', c: now, u: now }));
+          b.textContent = mvSave(a) ? '✅ சேமிக்கப்பட்டது' : '⚠ சேமிக்க முடியவில்லை';
+        }); });
+      }
+      paint();
+    }
+  };
+
+
 })();
