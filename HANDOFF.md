@@ -692,3 +692,9 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 - `manifest.json`: id "/", start_url "/?source=pwa", scope "/", new name/description. `/app` keeps its own `app-manifest.json`.
 - `sw.js` v139 (logic unchanged). `.github/promo-news.json`: `install-app` (from 2026-12-26).
 - Tested headlessly with a mocked `beforeinstallprompt` (pill, prompt(), modal, no page errors). NOT tested on a real phone / iOS.
+
+## UPDATE_111 — new tools: hashgen, lorem, ziptool (Utility → "Text & tech")
+- Logic in `category-extra.js` (end of file, `HX` helper); ziptool needs lib `jszip` (TOOL_LIBS). Registered in index (TOOLS, TA names, keywords, NEW_TOOL_IDS, CAT_GROUPS), `?v=20261226a`, `sw.js` v140.
+- SEO pages (EN+TA), sitemap, all-tools regenerated; promo catalog 235 tools; 3 posters; promo-news `free-tools-batch-2612` (from 2026-12-28); promo-manual regenerated.
+- Tested in headless Chromium: SHA-256("abc") matches the known value, UUIDs, Lorem, ZIP make → re-open lists both files. Not tested on real phones. No MD5 on purpose.
+- User request (26 Dec): "everything will be paid in future, bring all features that exist free today into our site" → continue adding missing free-elsewhere tools in batches (ideas left: image rotate/flip, colour palette from image, stopwatch/countdown, PDF/A only if compliance can be proven).

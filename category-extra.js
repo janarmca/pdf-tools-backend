@@ -4341,4 +4341,121 @@
     }
   };
 
+  /* =====================================================================
+   * UPDATE_111 — hashgen, lorem, ziptool  (browser only, no network)
+   * ===================================================================== */
+  function B_dl(blob, name) {
+    if (typeof downloadBlob === 'function') { downloadBlob(blob, name); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) { /* ignore */ } }, 500);
+  }
+  const HX = {
+    hex(buf) { return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''); },
+    async digest(algo, bytes) { return HX.hex(await crypto.subtle.digest(algo, bytes)); },
+    uuid() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+      const h = HX.hex(b); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    },
+    WORDS: 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum eu fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split(' '),
+    rnd(n) { return crypto.getRandomValues(new Uint32Array(1))[0] % n; },
+    sentence() {
+      const n = 8 + HX.rnd(10), w = []; for (let i = 0; i < n; i++) w.push(HX.WORDS[HX.rnd(HX.WORDS.length)]);
+      if (n > 12) { const k = 4 + HX.rnd(4); w[k] = w[k] + ','; }
+      const t = w.join(' '); return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+    },
+    paragraph() { const n = 4 + HX.rnd(3), a = []; for (let i = 0; i < n; i++) a.push(HX.sentence()); return a.join(' '); }
+  };
+
+  TOOL_IMPL.hashgen = {
+    mount(body) {
+      const root = B_root(body); let out = '';
+      root.innerHTML = purpose('இது எதற்கு? உரை அல்லது கோப்பின் SHA-256 / SHA-1 / SHA-512 hash (கோப்பு மாறாமல் உள்ளதா என சரிபார்க்க) மற்றும் புதிய UUID உருவாக்க. எல்லாம் உங்கள் சாதனத்திலேயே நடக்கும்.', 'Hash text or a file (SHA-256 / SHA-1 / SHA-384 / SHA-512) and generate UUIDs — all on your device.') +
+        '<div class="cx-f"><label>' + T('உரை', 'Text') + '</label><textarea class="cxb-ta" rows="3" data-k="txt" spellcheck="false"></textarea></div>' +
+        '<div class="cx-f"><label class="cx-file"><input type="file" data-k="file">📁 ' + T('அல்லது கோப்பைத் தேர்ந்தெடுக்கவும் (≤ 300 MB)', 'Or choose a file (≤ 300 MB)') + '</label></div>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-op="hash">#️⃣ ' + T('Hash உருவாக்கு', 'Hash') + '</button></div><div data-k="msg"></div><div data-k="res"></div>' +
+        '<hr><div class="cx-f"><label>' + T('UUID எண்ணிக்கை (1–50)', 'UUID count (1–50)') + '</label><input type="text" inputmode="numeric" data-k="n" value="5"></div>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-op="uuid">🆔 ' + T('UUID உருவாக்கு', 'Generate UUIDs') + '</button></div><div data-k="uout"></div>' +
+        '<div class="cx-small">MD5 இங்கு இல்லை — உலாவி அதை ஆதரிக்காது; அது பாதுகாப்பானதும் அல்ல. UUID v4 உங்கள் சாதனத்தின் பாதுகாப்பான random மூலம் உருவாகிறது.</div>';
+      const msg = $(root, '[data-k=msg]'), res = $(root, '[data-k=res]');
+      $(root, '[data-op=hash]').onclick = B_safe(async () => {
+        msg.innerHTML = ''; res.innerHTML = '';
+        if (!(window.crypto && crypto.subtle)) { msg.innerHTML = msgHtml('இந்த உலாவியில் hash வசதி இல்லை (HTTPS தேவை).'); return; }
+        const f = $(root, '[data-k=file]').files[0]; let bytes;
+        if (f) { if (f.size > 300 * 1024 * 1024) { msg.innerHTML = msgHtml('கோப்பு 300 MB-க்கு மேல் உள்ளது.'); return; } bytes = await f.arrayBuffer(); }
+        else { const t = $(root, '[data-k=txt]').value; if (t === '') { msg.innerHTML = msgHtml('உரையை உள்ளிடவும் அல்லது கோப்பைத் தேர்ந்தெடுக்கவும்.'); return; } bytes = new TextEncoder().encode(t); }
+        out = '';
+        for (const a of ['SHA-256', 'SHA-1', 'SHA-384', 'SHA-512']) out += a + ': ' + (await HX.digest(a, bytes)) + '\n';
+        res.innerHTML = '<pre class="cxb-ta" style="white-space:pre-wrap;word-break:break-all;font-size:12.5px">' + esc(out) + '</pre>';
+        res.appendChild(actionsEl(() => out));
+      });
+      $(root, '[data-op=uuid]').onclick = B_safe(() => {
+        const n = Math.min(50, Math.max(1, parseInt($(root, '[data-k=n]').value, 10) || 1)); const a = [];
+        for (let i = 0; i < n; i++) a.push(HX.uuid());
+        const box = $(root, '[data-k=uout]'); box.innerHTML = '<pre class="cxb-ta" style="white-space:pre-wrap">' + esc(a.join('\n')) + '</pre>'; box.appendChild(actionsEl(() => a.join('\n')));
+      });
+    }
+  };
+
+  TOOL_IMPL.lorem = {
+    mount(body) {
+      const root = B_root(body); let out = '';
+      root.innerHTML = purpose('இது எதற்கு? வடிவமைப்பு / இணையதளம் / ஆவணத்தில் நிரப்ப மாதிரி (Lorem Ipsum) உரை உருவாக்க.', 'Generate placeholder (Lorem Ipsum) text for designs, sites and documents.') +
+        '<div class="cx-f"><label>' + T('வகை', 'Type') + '</label><select data-k="kind"><option value="p">' + T('பத்திகள்', 'Paragraphs') + '</option><option value="s">' + T('வாக்கியங்கள்', 'Sentences') + '</option><option value="w">' + T('சொற்கள்', 'Words') + '</option></select></div>' +
+        '<div class="cx-f"><label>' + T('எண்ணிக்கை (1–100)', 'Count (1–100)') + '</label><input type="text" inputmode="numeric" data-k="n" value="3"></div>' +
+        '<label class="cx-chk"><input type="checkbox" data-k="classic" checked>' + T('"Lorem ipsum dolor sit amet" என்று தொடங்கு', 'Start with "Lorem ipsum dolor sit amet"') + '</label>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-op="go">✨ ' + T('உருவாக்கு', 'Generate') + '</button></div><div data-k="res"></div>';
+      $(root, '[data-op=go]').onclick = B_safe(() => {
+        const k = $(root, '[data-k=kind]').value, n = Math.min(100, Math.max(1, parseInt($(root, '[data-k=n]').value, 10) || 1));
+        const classic = $(root, '[data-k=classic]').checked; let t;
+        if (k === 'w') { const w = []; for (let i = 0; i < n; i++) w.push(HX.WORDS[HX.rnd(HX.WORDS.length)]); if (classic) { const c = 'lorem ipsum dolor sit amet'.split(' '); for (let i = 0; i < Math.min(5, n); i++) w[i] = c[i]; } t = w.join(' '); }
+        else { const a = []; for (let i = 0; i < n; i++) a.push(k === 's' ? HX.sentence() : HX.paragraph()); if (classic) a[0] = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ' + a[0]; t = a.join(k === 's' ? ' ' : '\n\n'); }
+        out = t; const res = $(root, '[data-k=res]'); res.innerHTML = '<textarea class="cxb-ta" rows="10" readonly>' + esc(t) + '</textarea>'; res.appendChild(actionsEl(() => out));
+      });
+    }
+  };
+
+  TOOL_IMPL.ziptool = {
+    mount(body) {
+      const root = B_root(body); const S = { tab: 'make' };
+      function paint() {
+        root.innerHTML = purpose('இது எதற்கு? பல கோப்புகளை ஒரே ZIP ஆக்க, அல்லது ZIP கோப்பைப் பிரித்து உள்ளே உள்ளவற்றைத் தனித்தனியாகப் பதிவிறக்க. கோப்புகள் உங்கள் சாதனத்தை விட்டு வெளியே போகாது.', 'Create a ZIP from many files, or open a ZIP and download what is inside — files never leave your device.') +
+          tabsHtml([['make', '🗜 ' + T('ZIP உருவாக்கு', 'Make ZIP')], ['open', '📂 ' + T('ZIP பிரி', 'Open ZIP')]], S.tab) + '<div data-k="panel"></div>';
+        bindTabs(root, (t) => { S.tab = t; paint(); });
+        (S.tab === 'make' ? makeP : openP)($(root, '[data-k=panel]'));
+      }
+      function makeP(p) {
+        p.innerHTML = '<div class="cx-f"><label class="cx-file"><input type="file" multiple data-k="files">📁 ' + T('கோப்புகளைத் தேர்ந்தெடுக்கவும்', 'Choose files') + '</label></div><div data-k="list" class="cx-small"></div>' +
+          '<div class="cx-actions"><button type="button" class="cx-btn" data-op="zip">⬇ ' + T('ZIP பதிவிறக்கு', 'Download ZIP') + '</button></div><div data-k="msg"></div>';
+        const inp = $(p, '[data-k=files]'), msg = $(p, '[data-k=msg]');
+        inp.onchange = () => { $(p, '[data-k=list]').innerHTML = Array.from(inp.files).map((f) => esc(f.name) + ' (' + Math.ceil(f.size / 1024) + ' KB)').join('<br>'); };
+        $(p, '[data-op=zip]').onclick = B_safe(async () => {
+          msg.innerHTML = ''; const fs = Array.from(inp.files);
+          if (!window.JSZip) { msg.innerHTML = msgHtml('ZIP library ஏற்றப்படவில்லை. பக்கத்தை refresh செய்யவும்.'); return; }
+          if (!fs.length) { msg.innerHTML = msgHtml('முதலில் கோப்புகளைத் தேர்ந்தெடுக்கவும்.'); return; }
+          const z = new window.JSZip(), used = {};
+          fs.forEach((f) => { let n = f.name; if (used[n]) { const i = n.lastIndexOf('.'); n = (i > 0 ? n.slice(0, i) : n) + '-' + used[f.name] + (i > 0 ? n.slice(i) : ''); used[f.name]++; } else used[n] = 1; z.file(n, f); });
+          const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+          B_dl(blob, 'files.zip');
+          msg.innerHTML = '<div class="cx-ok">✅ ' + fs.length + ' கோப்புகள் → ZIP (' + Math.ceil(blob.size / 1024) + ' KB)</div>';
+        });
+      }
+      function openP(p) {
+        p.innerHTML = '<div class="cx-f"><label class="cx-file"><input type="file" accept=".zip,application/zip" data-k="zf">📁 ' + T('ZIP கோப்பைத் தேர்ந்தெடுக்கவும்', 'Choose a ZIP file') + '</label></div><div data-k="msg"></div><div data-k="list"></div>';
+        const msg = $(p, '[data-k=msg]'), list = $(p, '[data-k=list]');
+        $(p, '[data-k=zf]').onchange = B_safe(async function () {
+          msg.innerHTML = ''; list.innerHTML = ''; const f = this.files[0]; if (!f) return;
+          if (!window.JSZip) { msg.innerHTML = msgHtml('ZIP library ஏற்றப்படவில்லை. பக்கத்தை refresh செய்யவும்.'); return; }
+          let z; try { z = await window.JSZip.loadAsync(f); } catch (e) { msg.innerHTML = msgHtml('இது சரியான ZIP கோப்பு இல்லை, அல்லது password உள்ளது (password ZIP இங்கு ஆதரிக்கப்படாது).'); return; }
+          const ents = Object.keys(z.files).filter((n) => !z.files[n].dir);
+          if (!ents.length) { msg.innerHTML = msgHtml('ZIP காலியாக உள்ளது.'); return; }
+          list.innerHTML = '<div class="cx-small">' + ents.length + ' கோப்புகள்</div>' + ents.map((n, i) => '<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1;word-break:break-all">' + esc(n) + '</span><button type="button" class="cx-btn sec" data-i="' + i + '">⬇</button></div>').join('');
+          $$(list, 'button[data-i]').forEach((b) => { b.onclick = B_safe(async () => { const n = ents[+b.dataset.i]; B_dl(await z.files[n].async('blob'), n.split('/').pop()); }); });
+        });
+      }
+      paint();
+    }
+  };
+
+
 })();

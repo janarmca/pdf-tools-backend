@@ -725,6 +725,30 @@ export const SEO_EXTRA = {
     uses: ['Internal stock and shelf labels', 'Labelling boxes, files and assets', 'Practice or demo EAN-13 codes', 'Barcodes for invoices and delivery slips'],
     faqs: [['Can I sell products with a barcode made here?', 'An EAN-13 number used in shops must be allotted through GS1 India. This tool only draws the barcode for the number you give; for your own internal use Code 128 is enough.'], ['Does it support Tamil text?', 'No. Code 128 holds English letters, digits and symbols only. Use the QR Code tool for Tamil.'], ['Is anything uploaded?', 'No. The barcode is drawn in your browser.'], ['Will every scanner read it?', 'Test a printed copy with your own scanner first, and keep a white margin around the code.']]
   },
+  hashgen: {
+    title: 'Hash Generator (SHA-256, SHA-1, SHA-512) & UUID Generator — Free, Private | PDF Tools India',
+    desc: 'Get the SHA-256, SHA-1, SHA-384 and SHA-512 hash of any text or file, and generate UUID v4 values. Runs in your browser; nothing is uploaded.',
+    intro: 'A hash is a short fingerprint of a file or text. If two files give the same SHA-256 hash, they are identical, so you can confirm a download was not changed or corrupted. This tool calculates the hash on your device using the browser itself, so your file is never uploaded. It can also generate random UUID version 4 identifiers for databases and testing. MD5 is not offered because browsers do not support it and it is no longer considered secure.',
+    steps: ['Open Hash & UUID Generator.', 'Type text or choose a file, then tap Hash.', 'Copy the SHA value you need, or generate UUIDs.'],
+    uses: ['Checking a downloaded file against the publisher hash', 'Confirming two copies of a file are identical', 'Creating unique IDs for databases and test data', 'Learning how hashing works'],
+    faqs: [['Is my file uploaded?', 'No. The hash is calculated inside your browser and the file stays on your device.'], ['Why is MD5 missing?', 'Browsers do not include MD5 and it is not secure for important checks. SHA-256 is the better choice.'], ['What is the file size limit?', 'Up to 300 MB, because the whole file is read into your device memory.']]
+  },
+  lorem: {
+    title: 'Lorem Ipsum Generator — Placeholder Text for Designs | PDF Tools India',
+    desc: 'Generate Lorem Ipsum placeholder text as paragraphs, sentences or words. Free, instant, works in your browser.',
+    intro: 'Lorem Ipsum is the standard dummy text designers and developers use to fill a layout before the real writing is ready. Choose paragraphs, sentences or words, set how many you need, and copy the text. You can start with the classic line "Lorem ipsum dolor sit amet" or leave it out.',
+    steps: ['Open Lorem Ipsum Generator.', 'Choose paragraphs, sentences or words and a count.', 'Tap Generate and copy the text.'],
+    uses: ['Filling website and app mock-ups', 'Testing fonts and page layouts', 'Preparing sample documents and brochures', 'Checking how a design handles long text'],
+    faqs: [['Is the text meaningful?', 'No. It is scrambled Latin-style filler so readers focus on the design, not the words.'], ['Is there a limit?', 'Up to 100 paragraphs, sentences or words per click; click again for more.']]
+  },
+  ziptool: {
+    title: 'ZIP Maker & ZIP Opener Online — Zip and Unzip Files Free | PDF Tools India',
+    desc: 'Combine many files into one ZIP or open a ZIP and save the files inside. Free, private, works in your browser without uploading.',
+    intro: 'Pick several files and download them as a single ZIP, which is easier to email or share. Or open a ZIP file, see everything inside and download each file separately. The work happens on your device, so your files are not uploaded. Password-protected ZIP files are not supported.',
+    steps: ['Open ZIP Maker & Opener.', 'Choose files to zip, or switch to Open ZIP and pick a ZIP file.', 'Download the ZIP, or tap the arrow next to a file to save it.'],
+    uses: ['Sending many photos or documents as one file', 'Opening a ZIP received on a phone', 'Saving just one file from a large ZIP', 'Keeping a bundle of documents together'],
+    faqs: [['Are my files uploaded?', 'No. Zipping and unzipping happen inside your browser.'], ['Can it open password-protected ZIPs?', 'No, encrypted ZIP files are not supported here.'], ['Does it open RAR or 7z files?', 'No, only ZIP files.']]
+  },
   roman: {
     title: 'Roman Numeral Converter — Number to Roman & Roman to Number (1–3999) | PDF Tools India',
     desc: 'Convert numbers to Roman numerals and Roman numerals to numbers, 1 to 3999. For example 2026 is MMXXVI. Free, instant, works offline in your browser.',
