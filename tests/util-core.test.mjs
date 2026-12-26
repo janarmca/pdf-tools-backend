@@ -69,4 +69,22 @@ ok(U.coerceCell('12') === 12 && U.coerceCell('-3.5') === -3.5 && U.coerceCell('0
 ok(['007', '1.50', '098765', '1234567890123456', '12,000', '1e5', '2026-01-05', 'abc', '', ' 5'].every((x) => U.coerceCell(x) === x), 'leading zeros, 1.50, long ids, commas, dates stay text');
 ok(U.coerceCell(7) === 7 && U.coerceCell(null) === null, 'non-strings untouched');
 ok(U.coerceCell('9876543210') === 9876543210, 'ten-digit number kept exactly');
+// ---- AI agents lab (plain arithmetic + seeded toy simulation) ----
+{
+  const a = U.agentRel(10, 0.9, 1, 1000, true);
+  ok(Math.abs(a.plain - 0.3486784401) < 1e-9, 'chain of 10 steps at 90% = 34.87%');
+  ok(Math.abs(a.perStepChecked - 0.99) < 1e-12 && Math.abs(a.checked - Math.pow(0.99, 10)) < 1e-12, 'perfect checker + one redo: 99% per step');
+  ok(U.agentRel(5, 0.8, 0, 10, true).checked === U.agentRel(5, 0.8, 0, 10, false).plain, 'checker that catches nothing changes nothing');
+  ok(a.calls === 20 && a.tokens === 20000 && U.agentRel(10, 0.9, 1, 1000, false).calls === 10, 'checker adds one call per step');
+  const base = { p: 0.7, clearSpec: true, reviewer: false, catchRate: 0.8, falseReject: 0.1, cap: 0, trials: 4000, seed: 7 };
+  const r1 = U.agentSim(base), r2 = U.agentSim(base);
+  ok(JSON.stringify(r1) === JSON.stringify(r2), 'same seed gives the same result');
+  ok(Math.abs(r1.good - 0.7) < 0.03 && Math.abs(r1.good + r1.bad + r1.none - 1) < 1e-9, 'no reviewer: about 70% right, shares add to 100%');
+  const perfect = U.agentSim({ ...base, reviewer: true, catchRate: 1, falseReject: 0 });
+  ok(perfect.good > 0.999 && perfect.avgRounds > 1.2, 'perfect reviewer: nearly always right, but takes more rounds');
+  const capped = U.agentSim({ ...base, reviewer: true, catchRate: 1, falseReject: 0, cap: 1 });
+  ok(Math.abs(capped.good - 0.7) < 0.03 && Math.abs(capped.none - 0.3) < 0.03, 'round cap of 1: wrong first tries end with no answer');
+  ok(U.agentSim({ ...base, reviewer: true, catchRate: 1, falseReject: 1 }).none === 1, 'reviewer that rejects everything: endless loop, no answer');
+  ok(U.agentSim({ ...base, clearSpec: false }).good < r1.good - 0.1, 'unclear task lowers the right-answer share');
+}
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } console.log('ALL UTIL-CORE TESTS PASS');

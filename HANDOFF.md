@@ -698,3 +698,9 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 - SEO pages (EN+TA), sitemap, all-tools regenerated; promo catalog 235 tools; 3 posters; promo-news `free-tools-batch-2612` (from 2026-12-28); promo-manual regenerated.
 - Tested in headless Chromium: SHA-256("abc") matches the known value, UUIDs, Lorem, ZIP make → re-open lists both files. Not tested on real phones. No MD5 on purpose.
 - User request (26 Dec): "everything will be paid in future, bring all features that exist free today into our site" → continue adding missing free-elsewhere tools in batches (ideas left: image rotate/flip, colour palette from image, stopwatch/countdown, PDF/A only if compliance can be proven).
+
+## UPDATE_112 — AI Agents Lab (utility group "AI Agents ஆய்வகம்"): agentfail, agentrel, agentbrief, agentsim
+- User request (26 Dec): tools about what current multi-agent AI research shows — problems when two AI agents work together, next directions, sample tools.
+- `agentfail`: the 14 MAST failure modes + % exactly as in Cemri et al. (arXiv 2503.13657 v3, NeurIPS 2025), Tamil summaries/fixes are ours. Research-direction line lists topics only (no predictions). `agentrel`/`agentsim`: logic in `util-core.js` (`agentRel`, `agentSim`, seeded, tested in tests/util-core.test.mjs); sim rules (unclear task −25% accuracy, 15% repeat work, 40-round hard stop) are OUR assumptions and are stated on the page. `agentbrief`: fixed template.
+- Only fact quoted from Anthropic: multi-agent research system ≈15× tokens of a chat (their engineering post). No AI is used by any of these tools; nothing is uploaded.
+- Registered like UPDATE_111 (+ `?v=20261226b`, sw v141, SEO EN/TA, posters, promo-news `ai-agents-lab` from 2026-12-29). Browser-tested headless; not on real phones.

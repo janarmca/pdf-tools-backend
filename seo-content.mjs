@@ -725,6 +725,38 @@ export const SEO_EXTRA = {
     uses: ['Internal stock and shelf labels', 'Labelling boxes, files and assets', 'Practice or demo EAN-13 codes', 'Barcodes for invoices and delivery slips'],
     faqs: [['Can I sell products with a barcode made here?', 'An EAN-13 number used in shops must be allotted through GS1 India. This tool only draws the barcode for the number you give; for your own internal use Code 128 is enough.'], ['Does it support Tamil text?', 'No. Code 128 holds English letters, digits and symbols only. Use the QR Code tool for Tamil.'], ['Is anything uploaded?', 'No. The barcode is drawn in your browser.'], ['Will every scanner read it?', 'Test a printed copy with your own scanner first, and keep a white margin around the code.']]
   },
+  agentfail: {
+    title: 'How Multi-Agent AI Systems Fail — 14 Failure Modes Explained (MAST) | PDF Tools India',
+    desc: 'The 14 failure modes of multi-agent LLM systems from the UC Berkeley MAST study, in three groups, each with a practical way to prevent it. Free.',
+    intro: 'When two or more AI agents work together, new problems appear that a single AI does not have: they repeat steps, ignore each other, stop too early or approve wrong answers. A UC Berkeley study (Cemri et al., NeurIPS 2025, arXiv 2503.13657) grouped 14 failure modes into three categories: specification issues, inter-agent misalignment and task verification. This page explains each one in plain language with a prevention tip. The percentages are the ones reported in that paper for the systems it studied.',
+    steps: ['Open AI Agents — How Teams of AI Fail.', 'Pick a group: specification, misalignment or verification.', 'Read the failure and the suggested fix.'],
+    uses: ['Learning why teams of AI agents fail', 'Designing clearer instructions for AI helpers', 'Checking an agent workflow for common gaps', 'Study material for AI courses'],
+    faqs: [['Where do the numbers come from?', 'From the paper Why Do Multi-Agent LLM Systems Fail? (arXiv 2503.13657). They describe the systems studied there, not every AI system.'], ['Does this use AI?', 'No. It is a fixed, hand-written summary of the published taxonomy.']]
+  },
+  agentrel: {
+    title: 'AI Agent Reliability Calculator — Multi-Step Success Chance & Token Cost | PDF Tools India',
+    desc: 'See how the chance of success falls as an AI agent chain gets longer, and what adding a checker agent changes. Free calculator, runs in your browser.',
+    intro: 'If every step of an AI job is right 90% of the time, ten steps in a row are all right only about 35% of the time. Enter the number of steps, the chance each step is right and how often a checker catches mistakes, and the calculator shows the overall chance of success and the extra calls and tokens a checker adds. It is simple arithmetic with stated assumptions, not a measurement of any real model.',
+    steps: ['Open AI Agent Chain Reliability & Cost.', 'Enter steps, step accuracy, checker strength and tokens per step.', 'Compare the results with and without a checker.'],
+    uses: ['Planning multi-step AI workflows', 'Explaining why long chains are fragile', 'Estimating the cost of adding a checker', 'Teaching probability with a real example'],
+    faqs: [['Is this a real measurement?', 'No. It is arithmetic based on the numbers you enter and a simple one-retry assumption.'], ['Why does a checker cost more?', 'The calculator assumes one extra call per step for the checker.']]
+  },
+  agentbrief: {
+    title: 'AI Task Brief Builder — Clear Hand-off Instructions for Sub-Agents | PDF Tools India',
+    desc: 'Build a clear brief for another AI or sub-agent: goal, boundaries, tools, output format and done-criteria. Free template builder.',
+    intro: 'Vague instructions make AI helpers misunderstand the task or repeat each other\'s work. Fill in the goal, what not to do, allowed sources, the output format, how to know the job is done and what to do when unsure. The tool joins them into a structured brief you can paste to another AI. It is a fixed template, so nothing is sent anywhere.',
+    steps: ['Open AI Hand-off Brief Builder.', 'Fill in the goal, output format and done-criteria (other fields are optional).', 'Build the brief and copy it.'],
+    uses: ['Giving work to a second AI assistant', 'Writing prompts for sub-agents', 'Keeping long AI tasks on track', 'Teaching clear instruction writing'],
+    faqs: [['Does it use AI to write the brief?', 'No. It places your words into a fixed structure.'], ['Which fields are required?', 'Goal, output format and the done-criteria.']]
+  },
+  agentsim: {
+    title: 'Two-AI Teamwork Simulator — Worker and Reviewer Agents | PDF Tools India',
+    desc: 'A toy simulation of a worker AI and a reviewer AI run 2000 times. See what a clear task, a reviewer and a round limit change. Free.',
+    intro: 'Set how often the worker is right, how often the reviewer catches a wrong answer and how often it wrongly rejects a right one, then see the share of right answers, wrong answers delivered and runs that never finished. It shows why a reviewer helps, why it can also cause endless loops, and why a round limit and a clear task matter. This is a simple simulation with stated rules, not a real AI.',
+    steps: ['Open Two-AI Teamwork Simulator.', 'Enter the percentages and turn the options on or off.', 'Read the results and the comparison table.'],
+    uses: ['Understanding worker and reviewer set-ups', 'Seeing why loops need a limit', 'Classroom demonstrations of agent teamwork', 'Testing ideas before building a real workflow'],
+    faqs: [['Is this a real AI?', 'No. It is a seeded simulation; the same seed always gives the same result.'], ['Can I trust the numbers for my product?', 'They only illustrate the idea. Measure your own system for real figures.']]
+  },
   hashgen: {
     title: 'Hash Generator (SHA-256, SHA-1, SHA-512) & UUID Generator — Free, Private | PDF Tools India',
     desc: 'Get the SHA-256, SHA-1, SHA-384 and SHA-512 hash of any text or file, and generate UUID v4 values. Runs in your browser; nothing is uploaded.',

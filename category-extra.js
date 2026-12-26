@@ -4458,4 +4458,117 @@
   };
 
 
+  /* =====================================================================
+   * UPDATE_112 — AI Agents Lab: agentfail, agentrel, agentbrief, agentsim
+   * Facts: MAST taxonomy (Cemri et al., NeurIPS 2025, arXiv 2503.13657) and Anthropic's
+   * "How we built our multi-agent research system". Everything else is plain arithmetic or a toy simulation.
+   * ===================================================================== */
+  const AG_FM = [
+    ['1', 'FM-1.1', 'Disobey task specification', 'பணி விவரத்தை மீறுதல்', 11.8, 'Agent கேட்கப்பட்டதைச் செய்யாமல் வேறொன்றைச் செய்கிறது.', 'தேவையை எண்ணிக்கை / வடிவத்துடன் தெளிவாக எழுதுங்கள்.'],
+    ['1', 'FM-1.2', 'Disobey role specification', 'பங்கு விவரத்தை மீறுதல்', 1.5, 'ஒரு agent தன் பங்கை (எ.கா. சரிபார்ப்பவர்) விட்டு வேறு agent-ன் வேலையைச் செய்கிறது.', 'ஒவ்வொரு agent-க்கும் "செய்ய வேண்டியது / செய்யக்கூடாதது" எழுதுங்கள்.'],
+    ['1', 'FM-1.3', 'Step repetition', 'ஒரே படியை மீண்டும் மீண்டும் செய்தல்', 15.7, 'ஏற்கனவே செய்த படியையே agents திரும்பத் திரும்பச் செய்கின்றன.', 'முடிந்த படிகளின் பட்டியலை அனைவருக்கும் பகிருங்கள்; படிகளுக்கு உச்ச வரம்பு வையுங்கள்.'],
+    ['1', 'FM-1.4', 'Loss of conversation history', 'உரையாடல் வரலாறு இழப்பு', 2.8, 'முன்பு சொன்னது மறந்து போய் தவறான முடிவு எடுக்கப்படுகிறது.', 'முக்கிய முடிவுகளை சுருக்கமாக ஒரு பகிர்வு குறிப்பில் வையுங்கள்.'],
+    ['1', 'FM-1.5', 'Unaware of termination conditions', 'எப்போது நிறுத்த வேண்டும் எனத் தெரியாமை', 12.4, 'வேலை முடிந்ததா என agents-க்குத் தெரியாததால் தொடர்ந்து ஓடுகின்றன.', '"முடிந்தது" என்பதற்கான அளவுகோலை எழுதுங்கள்.'],
+    ['2', 'FM-2.1', 'Conversation reset', 'உரையாடல் மறுதொடக்கம்', 2.2, 'நடுவில் உரையாடல் திடீரெனத் தொடக்கத்துக்குத் திரும்புகிறது.', 'நிலையைச் சேமித்து, மறுதொடக்கத்தில் ஏற்றுங்கள்.'],
+    ['2', 'FM-2.2', 'Fail to ask for clarification', 'தெளிவு கேட்காமை', 6.8, 'தகவல் இல்லாதபோது agent கேட்காமல் ஊகித்து முன்னேறுகிறது.', 'தெரியாதபோது கேள்வி கேட்கும் வழியையும் விதியையும் வையுங்கள்.'],
+    ['2', 'FM-2.3', 'Task derailment', 'பணியிலிருந்து விலகுதல்', 7.4, 'உரையாடல் மெதுவாக மூல இலக்கிலிருந்து விலகிப் போகிறது.', 'ஒவ்வொரு சுற்றிலும் மூல இலக்கை மீண்டும் காட்டுங்கள்.'],
+    ['2', 'FM-2.4', 'Information withholding', 'தகவலை மறைத்தல் / பகிராமை', 0.85, 'ஒரு agent-க்குத் தெரிந்த முக்கியத் தகவல் மற்றவருக்குப் போகவில்லை.', 'வெளியீட்டு வடிவத்தில் "அடுத்தவருக்குத் தேவையானவை" என்ற பகுதியை வையுங்கள்.'],
+    ['2', 'FM-2.5', "Ignored other agent's input", 'மற்ற agent சொன்னதைப் புறக்கணித்தல்', 1.9, 'சரிபார்ப்பவர் சொன்ன திருத்தத்தை வேலை செய்பவர் ஏற்கவில்லை.', 'திருத்தங்களுக்குப் பதில் சொல்வது கட்டாயம் என வையுங்கள்.'],
+    ['2', 'FM-2.6', 'Reasoning-action mismatch', 'சிந்தனையும் செயலும் ஒத்துப்போகாமை', 13.2, 'ஒன்று சொல்லி வேறொன்றைச் செய்கிறது.', 'செயலுக்கு முன் திட்டத்தையும், பின் முடிவையும் ஒப்பிடுங்கள்.'],
+    ['3', 'FM-3.1', 'Premature termination', 'முன்கூட்டியே முடித்தல்', 6.2, 'வேலை முடிவதற்கு முன்பே "முடிந்தது" எனச் சொல்கிறது.', 'முடிவு அளவுகோல்களைச் சரிபார்த்த பின்பே முடிக்க விடுங்கள்.'],
+    ['3', 'FM-3.2', 'No or incomplete verification', 'சரிபார்ப்பு இல்லை / முழுமையில்லை', 8.2, 'முடிவு சரியா என்று யாரும் பார்க்கவில்லை.', 'சரிபார்ப்பைத் தனிப் படியாக்குங்கள்; முடிந்தால் குறியீடு / சோதனையால் சரிபாருங்கள்.'],
+    ['3', 'FM-3.3', 'Incorrect verification', 'தவறான சரிபார்ப்பு', 9.1, 'சரிபார்ப்பவரே தவறான முடிவைச் சரி என்கிறார்.', 'சரிபார்ப்புக்குத் தனிச் சான்று (மூலம் / சோதனை முடிவு) கேளுங்கள்.']
+  ];
+  const AG_CAT = { '1': ['Specification issues', 'விவரக்குறிப்புச் சிக்கல்கள்'], '2': ['Inter-agent misalignment', 'agents-க்கு இடையே ஒத்திசைவின்மை'], '3': ['Task verification', 'பணிச் சரிபார்ப்பு'] };
+
+  TOOL_IMPL.agentfail = {
+    mount(body) {
+      const root = B_root(body); let cat = 'all';
+      function paint() {
+        const items = AG_FM.filter((m) => cat === 'all' || m[0] === cat);
+        root.innerHTML = purpose('இது எதற்கு? இரண்டு அல்லது பல AI agents சேர்ந்து வேலை செய்யும்போது உண்மையில் என்ன தவறுகள் நடக்கின்றன என்பதை ஆய்வுக் கட்டுரையின் அடிப்படையில் பார்க்க. ஒவ்வொன்றுக்கும் தவிர்க்கும் வழியும் உள்ளது.', 'What actually goes wrong when several AI agents work together — from a published study — with a way to prevent each failure.') +
+          tabsHtml([['all', T('அனைத்தும்', 'All')], ['1', T('விவரக்குறிப்பு', 'Specification')], ['2', T('ஒத்திசைவு', 'Misalignment')], ['3', T('சரிபார்ப்பு', 'Verification')]], cat) +
+          items.map((m) => '<div class="cx-res"><div class="lbl">' + m[1] + ' · ' + esc(AG_CAT[m[0]][1]) + '</div><div class="big" style="font-size:1.05em">' + esc(m[3]) + ' <small style="font-weight:500">(' + esc(m[2]) + ')</small></div>' +
+            '<div class="sub">' + esc(m[5]) + '<br>✅ ' + esc(m[6]) + '<br><small>ஆய்வில் காட்டப்பட்ட பங்கு: ' + m[4] + '%</small></div></div>').join('') +
+          '<div class="cx-small"><b>மூலம்:</b> Cemri et al., "Why Do Multi-Agent LLM Systems Fail?" (UC Berkeley, NeurIPS 2025, arXiv:2503.13657) — 14 தோல்வி வகைகள், 3 பிரிவுகள். சதவீதங்கள் அந்தக் கட்டுரையில் கொடுக்கப்பட்டவை; அவை எல்லா agent அமைப்புகளுக்கும் பொதுவான நிகழ்தகவு அல்ல, அவர்கள் ஆய்வு செய்த அமைப்புகளுக்கு மட்டும். விளக்கங்களும் தவிர்க்கும் வழிகளும் எங்கள் எளிய தமிழ் சுருக்கம்.</div>' +
+          '<div class="cx-small" style="margin-top:8px"><b>தொடரும் ஆராய்ச்சித் திசைகள் (தலைப்புகள் மட்டும், முன்னறிவிப்பு அல்ல):</b> எந்த agent எப்போது தோல்விக்குக் காரணம் என்று கண்டுபிடித்தல் (failure attribution); ஒரு பிழை பல agents வழியாகப் பரவுதல் ("From Spark to Fire", arXiv:2603.04474); agents அமைப்புகளைக் கண்காணித்தல் (observability); பல-agent அமைப்புகளின் பாதுகாப்பு அபாயங்கள் (Cooperative AI Foundation, "Multi-agent risks from advanced AI", 2025).</div>';
+        bindTabs(root, (t) => { cat = t; paint(); });
+      }
+      paint();
+    }
+  };
+
+  TOOL_IMPL.agentrel = {
+    mount(body) {
+      const root = B_root(body);
+      root.innerHTML = purpose('இது எதற்கு? பல படிகள் கொண்ட agent வேலையில், ஒவ்வொரு படியும் சரியாக இருக்க வாய்ப்பு குறைவாக இருந்தாலும் முடிவு எவ்வளவு நம்பகமாகும், சரிபார்ப்பவர் சேர்த்தால் எவ்வளவு உயரும், செலவு எவ்வளவு கூடும் என்பதைக் கணக்கிட.', 'How reliable a multi-step agent job is, what a checker adds, and what it costs — simple arithmetic.') +
+        field(T('படிகளின் எண்ணிக்கை', 'Number of steps'), 'n', '10') + field(T('ஒரு படி சரியாக இருக்கும் வாய்ப்பு (%)', 'Chance one step is right (%)'), 'p', '90') +
+        field(T('சரிபார்ப்பவர் தவறைப் பிடிக்கும் வாய்ப்பு (%)', 'Checker catches a wrong step (%)'), 'c', '80') + field(T('ஒரு படிக்கு tokens (தோராயம்)', 'Tokens per step (estimate)'), 't', '2000') +
+        '<div data-k="res"></div>' +
+        '<div class="cx-small">கணக்கு: சரிபார்ப்பு இல்லாமல் வெற்றி = p<sup>n</sup>. சரிபார்ப்புடன் = (p + (1−p)·c·p)<sup>n</sup> — தவறு பிடிபட்டால் அந்தப் படி ஒருமுறை மீண்டும் செய்யப்படும் என்ற எளிய கருதுகோள்; சரிபார்ப்பவருக்கும் ஒரு கூடுதல் அழைப்பு என்று வைத்துள்ளோம். இது உண்மையான மாதிரியின் அளவீடு அல்ல, புரிந்துகொள்ள உதவும் கணக்கு. குறிப்பு: Anthropic தன் பல-agent ஆராய்ச்சி அமைப்பு சாதாரண chat-ஐ விட சுமார் 15 மடங்கு tokens பயன்படுத்துவதாகத் தெரிவித்துள்ளது.</div>';
+      const num = (k) => parseFloat(String($(root, '[data-k=' + k + ']').value).replace(',', '.'));
+      function calc() {
+        const n = num('n'), p = num('p') / 100, c = num('c') / 100, t = num('t') || 0, res = $(root, '[data-k=res]');
+        if (!(n >= 1 && n <= 200) || !(p >= 0 && p <= 1) || !(c >= 0 && c <= 1)) { res.innerHTML = msgHtml('படிகள் 1–200; சதவீதங்கள் 0–100 ஆக இருக்க வேண்டும்.'); return; }
+        const a = uc().agentRel(n, p, c, t, true), b = uc().agentRel(n, p, c, t, false), pc = (x) => (x * 100).toFixed(1) + '%';
+        res.innerHTML = resCard(T('சரிபார்ப்பு இல்லாமல்', 'No checker'), pc(a.plain), Math.round(b.calls) + ' அழைப்புகள் · ' + fmt(b.tokens, 0) + ' tokens') +
+          resCard(T('சரிபார்ப்பவருடன்', 'With checker'), pc(a.checked), Math.round(a.calls) + ' அழைப்புகள் · ' + fmt(a.tokens, 0) + ' tokens', null, 'ok');
+      }
+      $$(root, 'input').forEach((i) => { i.oninput = B_safe(calc); }); calc();
+    }
+  };
+
+  TOOL_IMPL.agentbrief = {
+    mount(body) {
+      const root = B_root(body); let out = '';
+      root.innerHTML = purpose('இது எதற்கு? இன்னொரு AI-க்கு (அல்லது sub-agent-க்கு) வேலை ஒப்படைக்கும்போது தெளிவான "ஒப்படைப்புக் குறிப்பு" உருவாக்க. தெளிவில்லாத வழிமுறைகளால் agents ஒரே வேலையை இரண்டு முறை செய்வதையும் தவறாகப் புரிந்துகொள்வதையும் இது குறைக்கும்.', 'Build a clear hand-off brief for another AI or sub-agent: goal, limits, output format, done-criteria and checks.') +
+        '<div class="cx-f"><label>' + T('இலக்கு (ஒரு வாக்கியம்)', 'Goal (one sentence)') + '</label><textarea class="cxb-ta" rows="2" data-k="goal"></textarea></div>' +
+        '<div class="cx-f"><label>' + T('எல்லை — எதைச் செய்யக்கூடாது', 'Boundaries — what not to do') + '</label><textarea class="cxb-ta" rows="2" data-k="limits"></textarea></div>' +
+        '<div class="cx-f"><label>' + T('அனுமதிக்கப்பட்ட கருவிகள் / மூலங்கள்', 'Allowed tools / sources') + '</label><textarea class="cxb-ta" rows="2" data-k="tools"></textarea></div>' +
+        '<div class="cx-f"><label>' + T('வெளியீட்டு வடிவம்', 'Output format') + '</label><textarea class="cxb-ta" rows="2" data-k="fmt"></textarea></div>' +
+        '<div class="cx-f"><label>' + T('"முடிந்தது" என்பதற்கான அளவுகோல்', 'Done when…') + '</label><textarea class="cxb-ta" rows="2" data-k="done"></textarea></div>' +
+        '<div class="cx-f"><label>' + T('தெரியாவிட்டால் என்ன செய்ய வேண்டும்', 'If unsure…') + '</label><textarea class="cxb-ta" rows="2" data-k="unsure">Ask a question instead of guessing. Say clearly what you could not verify.</textarea></div>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-op="go">📝 ' + T('குறிப்பை உருவாக்கு', 'Build brief') + '</button></div><div data-k="msg"></div><div data-k="res"></div>';
+      $(root, '[data-op=go]').onclick = B_safe(() => {
+        const v = (k) => $(root, '[data-k=' + k + ']').value.trim(), msg = $(root, '[data-k=msg]'), res = $(root, '[data-k=res]');
+        const miss = [['goal', 'இலக்கு'], ['fmt', 'வெளியீட்டு வடிவம்'], ['done', '"முடிந்தது" அளவுகோல்']].filter((x) => !v(x[0])).map((x) => x[1]);
+        if (miss.length) { msg.innerHTML = msgHtml('இவற்றை நிரப்பவும்: ' + miss.join(', ')); res.innerHTML = ''; return; }
+        msg.innerHTML = '';
+        out = ['# Task brief', '', '## Goal', v('goal'), '', '## Boundaries (do NOT)', v('limits') || 'None given.', '', '## Allowed tools and sources', v('tools') || 'Use your judgement; list what you used.', '', '## Output format', v('fmt'), '', '## Done when', v('done'), '', '## If unsure', v('unsure') || 'Ask before guessing.', '', '## Before you finish', '- Check your result against "Done when" and say whether each point is met.', '- List any part you could not verify.', '- Do not repeat work already listed as done.'].join('\n');
+        res.innerHTML = '<textarea class="cxb-ta" rows="14" readonly>' + esc(out) + '</textarea>'; res.appendChild(actionsEl(() => out));
+      });
+    }
+  };
+
+  TOOL_IMPL.agentsim = {
+    mount(body) {
+      const root = B_root(body); let seed = 11;
+      root.innerHTML = purpose('இது எதற்கு? ஒரு "வேலை செய்யும் agent" + ஒரு "சரிபார்க்கும் agent" சேர்ந்து வேலை செய்தால் என்ன நடக்கும் என்பதை 2000 முறை ஓட்டிப் பார்க்கும் மாதிரி (simulation). தெளிவான பணி, சரிபார்ப்பு, சுற்று வரம்பு — எது எதை மாற்றுகிறது எனப் பார்க்கலாம்.', 'A toy simulation of a worker agent and a reviewer agent, run 2000 times: see what a clear task, a reviewer and a round limit change.') +
+        '<div class="cx-info">⚠ இது உண்மையான AI அல்ல. நீங்கள் கொடுக்கும் சதவீதங்களை வைத்து நடக்கும் கணித மாதிரி; புரிந்துகொள்ளவே.</div>' +
+        field(T('வேலை செய்யும் agent சரியாகச் செய்யும் வாய்ப்பு (%)', 'Worker is right (%)'), 'p', '70') +
+        field(T('சரிபார்ப்பவர் தவறைப் பிடிக்கும் வாய்ப்பு (%)', 'Reviewer catches a wrong answer (%)'), 'c', '80') +
+        field(T('சரிபார்ப்பவர் சரியானதையும் நிராகரிக்கும் வாய்ப்பு (%)', 'Reviewer wrongly rejects a right answer (%)'), 'r', '10') +
+        field(T('அதிகபட்சச் சுற்றுகள் (0 = வரம்பு இல்லை)', 'Max rounds (0 = no limit)'), 'cap', '5') +
+        '<label class="cx-chk"><input type="checkbox" data-k="spec" checked>' + T('பணி தெளிவாக எழுதப்பட்டுள்ளது', 'Task is clearly written') + '</label>' +
+        '<label class="cx-chk"><input type="checkbox" data-k="rev" checked>' + T('சரிபார்க்கும் agent உண்டு', 'A reviewer agent is used') + '</label>' +
+        '<div class="cx-actions"><button type="button" class="cx-btn" data-op="again">🎲 ' + T('வேறு விதையுடன் மீண்டும் ஓட்டு', 'Run again with another seed') + '</button></div><div data-k="res"></div>' +
+        '<div class="cx-small">விதிகள்: தெளிவற்ற பணியில் சரியாகும் வாய்ப்பு 25% குறையும், 15% சுற்றுகளில் வேலை மீண்டும் செய்யப்படும் (இவை எங்கள் எளிய கருதுகோள்கள்). வரம்பு இல்லையென்றால் 40 சுற்றில் நிறுத்தப்படும். "பதில் இல்லை" = சுற்று வரம்பு முடிந்தும் ஏற்கப்பட்ட பதில் வரவில்லை. ஒரே விதைக்கு ஒரே முடிவு வரும்.</div>';
+      const num = (k) => parseFloat(String($(root, '[data-k=' + k + ']').value).replace(',', '.'));
+      function run() {
+        const res = $(root, '[data-k=res]'), p = num('p') / 100, c = num('c') / 100, r = num('r') / 100, cap = Math.floor(num('cap'));
+        if (![p, c, r].every((x) => x >= 0 && x <= 1) || !(cap >= 0 && cap <= 100)) { res.innerHTML = msgHtml('சதவீதங்கள் 0–100; சுற்றுகள் 0–100 ஆக இருக்க வேண்டும்.'); return; }
+        const base = { p, catchRate: c, falseReject: r, cap, seed, trials: 2000 }, spec = $(root, '[data-k=spec]').checked, rev = $(root, '[data-k=rev]').checked;
+        const pc = (x) => (x * 100).toFixed(1) + '%', row = (name, o) => { const s = uc().agentSim(Object.assign({}, base, o)); return '<tr><td>' + name + '</td><td>' + pc(s.good) + '</td><td>' + pc(s.bad) + '</td><td>' + pc(s.none) + '</td><td>' + s.avgRounds.toFixed(1) + '</td></tr>'; };
+        const cur = uc().agentSim(Object.assign({}, base, { clearSpec: spec, reviewer: rev }));
+        res.innerHTML = resCard(T('உங்கள் அமைப்பில் சரியான பதில்', 'Right answer delivered'), pc(cur.good), T('தவறான பதில் ', 'wrong answer ') + pc(cur.bad) + ' · ' + T('பதில் இல்லை ', 'no answer ') + pc(cur.none) + ' · ' + T('சராசரிச் சுற்று ', 'avg rounds ') + cur.avgRounds.toFixed(1), null, 'ok') +
+          '<div style="overflow-x:auto"><table class="cx-table" style="width:100%;font-size:13px"><tr><th>அமைப்பு</th><th>சரி</th><th>தவறு</th><th>பதில் இல்லை</th><th>சுற்று</th></tr>' +
+          row('தெளிவற்ற பணி, சரிபார்ப்பு இல்லை', { clearSpec: false, reviewer: false }) + row('தெளிவான பணி, சரிபார்ப்பு இல்லை', { clearSpec: true, reviewer: false }) +
+          row('தெளிவான பணி + சரிபார்ப்பு', { clearSpec: true, reviewer: true }) + row('தெளிவான பணி + சரிபார்ப்பு, வரம்பு இல்லை', { clearSpec: true, reviewer: true, cap: 0 }) + '</table></div>';
+      }
+      $$(root, 'input').forEach((i) => { i.oninput = i.onchange = B_safe(run); });
+      $(root, '[data-op=again]').onclick = B_safe(() => { seed += 1; run(); }); run();
+    }
+  };
+
+
 })();

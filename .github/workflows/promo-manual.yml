@@ -284,7 +284,7 @@ on:
           - 'uzhavartools — உழவர் கருவிப்பெட்டி / Farmer Toolbox'
           - 'iyarkai — இயற்கை விவசாயம் — இடுபொருள் / Organic Farming Inputs (Iyarkai)'
       tool_utility:
-        description: 'Everyday tools (19) — pick one, or leave (none)'
+        description: 'Everyday tools (23) — pick one, or leave (none)'
         type: choice
         default: '(none)'
         options:
@@ -308,6 +308,10 @@ on:
           - 'hashgen — Hash & UUID உருவாக்கி / Hash & UUID Generator'
           - 'lorem — மாதிரி உரை (Lorem Ipsum) / Lorem Ipsum Generator'
           - 'ziptool — ZIP உருவாக்கு / பிரி / ZIP Maker & Opener'
+          - 'agentfail — AI agents எங்கே தவறுகின்றன / AI Agents'
+          - 'agentrel — AI agent நம்பகத்தன்மை கணிப்பான் / AI Agent Chain Reliability & Cost'
+          - 'agentbrief — AI ஒப்படைப்புக் குறிப்பு / AI Hand-off Brief Builder'
+          - 'agentsim — இரு AI கூட்டு மாதிரி / Two-AI Teamwork Simulator'
       privacy:
         description: 'YouTube only: public (normal) or private (test). Facebook / Instagram posts are always public.'
         type: choice

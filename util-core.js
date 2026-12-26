@@ -128,5 +128,37 @@
   }
   function coerceRows(rows) { return rows.map((r) => r.map(coerceCell)); }
 
-  return { coerceCell, coerceRows, code128Values, code128Modules, ean13, eanCheckDigit, toRoman, fromRoman, toCsv, csvField, detectDelimiter, safeSheetName, stackRows, sameHeader, C128 };
+  /* ---------- AI-agents lab: plain arithmetic + a seeded toy simulation (NOT real AI) ---------- */
+  // Chain of n steps, each right with probability p. Optional checker catches a wrong step with probability c, and the step is redone once.
+  function agentRel(n, p, c, tokPerStep, verify) {
+    n = Math.max(1, Math.floor(n)); p = Math.min(1, Math.max(0, p)); c = Math.min(1, Math.max(0, c));
+    const plain = Math.pow(p, n);
+    const q = p + (1 - p) * c * p;               // right first time, or wrong -> caught -> redone and right
+    const checked = Math.pow(q, n);
+    const calls = verify ? n * 2 : n;            // assumption: one extra checker call per step
+    return { plain, checked, perStepChecked: q, calls, tokens: calls * Math.max(0, tokPerStep || 0) };
+  }
+  function rng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // One worker agent + optional reviewer agent. Returns shares of: right answer delivered, wrong answer delivered, no answer (round cap / endless loop).
+  function agentSim(o) {
+    const trials = o.trials || 2000, rand = rng(o.seed || 1), HARD = 40;
+    const cap = o.cap > 0 ? o.cap : HARD, pw = o.clearSpec ? o.p : o.p * 0.75;
+    let good = 0, bad = 0, none = 0, rounds = 0;
+    for (let t = 0; t < trials; t++) {
+      let r = 0, done = false;
+      while (!done) {
+        r++;
+        if (r > cap) { none++; r = cap; break; }
+        if (!o.clearSpec && rand() < 0.15) r++;   // unclear task: some work is repeated
+        const right = rand() < pw;
+        if (!o.reviewer) { right ? good++ : bad++; done = true; continue; }
+        if (right) { if (rand() < o.falseReject) continue; good++; done = true; }
+        else { if (rand() < o.catchRate) continue; bad++; done = true; }
+      }
+      rounds += r;
+    }
+    return { good: good / trials, bad: bad / trials, none: none / trials, avgRounds: rounds / trials };
+  }
+
+  return { agentRel, agentSim, coerceCell, coerceRows, code128Values, code128Modules, ean13, eanCheckDigit, toRoman, fromRoman, toCsv, csvField, detectDelimiter, safeSheetName, stackRows, sameHeader, C128 };
 }));
