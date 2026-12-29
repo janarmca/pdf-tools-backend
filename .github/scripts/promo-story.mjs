@@ -1,9 +1,33 @@
 // "Tamil Nadu story" Reels (about a minute): a true, sourced story told with original code-drawn scenes (anim/tnstory.js) + Tamil voice. No AI images, no paid service.
 // Every claim must be in the story's `facts` list with its source — the owner's rule: only verified information is stated.
 // Used by promo-youtube.mjs when TNSTORY=<id> is given (workflow input "tnstory").
+import fs from 'node:fs';
 import { PALETTES } from './promo-anim.mjs';
 
 export const TNSTORIES = {
+  kallanai: {
+    title: 'இரண்டாயிரம் வருஷம் தாண்டியும் நிக்கும் கல்லணை',
+    scene: 'tnstory', tags: ['Kallanai', 'GrandAnicut', 'Kaveri', 'TamilNadu'],
+    // pictures: images/stories/kallanai/1.jpg … ; beatImg[i] = picture shown in beat i (0-based picture index)
+    beatImg: [0, 0, 1, 2, 2, 3],
+    beats: [
+      { say: 'காவிரி ஆறு வெள்ளமா ஓடி வீணாகாம, வயலுக்குத் தண்ணி போகணும்னா என்ன செய்யலாம்?', sub: 'வெள்ளத்தை வயலுக்குத்\nதிருப்புவது எப்படி? 🌊' },
+      { say: 'அதுக்காக சோழ மன்னன் கரிகாலன், காவிரியின் குறுக்கே ஒரு அணை கட்டினதா சொல்லப்படுது. அதுதான் கல்லணை.', sub: 'கரிகால சோழன் · கல்லணை\n(Grand Anicut)' },
+      { say: 'பெரிய கருங்கற்களை ஆத்துலயே போட்டு அடித்தளம் அமைச்சாங்க. கற்கள் சாந்து இல்லாமலே ஒண்ணோடொண்ணு பிணைஞ்சு நிக்குது.', sub: '🪨 சாந்து இல்லாமல்\nகற்கள் பிணைந்து நிற்கும்' },
+      { say: 'கிட்டத்தட்ட இரண்டாயிரம் வருஷம் ஆகியும் இன்னும் பயன்பாட்டுல இருக்கு. இந்தியாவுலயே இன்னும் பயன்பாட்டுல இருக்கிற பழமையான அணை இதுதான்.', sub: 'சுமார் 2000 ஆண்டுகள் ✨\nஇந்தியாவின் பழமையான அணை' },
+      { say: 'பத்தொன்பதாம் நூற்றாண்டுல ஆர்தர் காட்டன் கொள்ளிடத்துல கட்டின அணைக்கு, இதையே மாதிரியா எடுத்துக்கிட்டார்.', sub: 'ஆர்தர் காட்டனுக்கே\nமாதிரி இதுதான்' },
+      { say: 'இந்த மாதிரி தமிழ்நாட்டோட உண்மைக் கதைகள் வேணுமா? ஃபாலோ பண்ணுங்க!', sub: 'ஃபாலோ செய்யுங்கள்!' },
+    ],
+    facts: [
+      ['Built by Karikala of the Chola dynasty on the Kaveri; traditionally 2nd century CE (dates vary by source, so the Reel says "about 2000 years")', 'Wikipedia "Kallanai Dam"; GKToday'],
+      ['Built to divert the river to the delta districts, boost irrigation and avoid loss of crops to floods', 'The Better India'],
+      ['Foundation of rough granite boulders and stone blocks that interlock without mortar', 'GKToday "Grand Anicut (Kallanai)"'],
+      ['Fourth oldest water-diversion/regulator structure in the world and the oldest in India still in use', 'Wikipedia "Kallanai Dam"'],
+      ['Served as the model for Sir Arthur Cotton\'s 19th-century dam across the Kollidam', 'Wikipedia "Kallanai Dam"'],
+    ],
+    sources: 'ஆதாரம்: Wikipedia, GKToday, The Better India',
+    captionEn: 'The true story of Kallanai (Grand Anicut), a stone dam on the Kaveri in Tamil Nadu still in use after about 2000 years.',
+  },
   pamban: {
     title: 'கடல் மேல ரயில்! பாம்பன் பாலம் கதை',
     scene: 'tnstory', tags: ['Pamban', 'Rameswaram', 'TamilNadu'],
@@ -46,7 +70,9 @@ export function buildTnStoryPlan(id, day = 0) {
   const beats = s.beats.map((b) => ({ sub: b.sub, w: Math.max(10, b.say.length), speak: b.say }));
   const nom = Math.max(30, Math.round(beats.reduce((a, b) => a + b.w, 0) / 11)), sum = beats.reduce((a, b) => a + b.w, 0); let acc = 0; const sfx = [];
   beats.forEach((b, i) => { sfx.push([i === 0 ? 'whoosh' : i === beats.length - 1 ? 'chime' : 'ting', 0.4 + (acc / sum) * (nom - 1.3)]); acc += b.w; });
-  const cfg = { story: 'tnstory', scene: id, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }) => ({ sub, w })), sfx, sources: s.sources };
+  // picture mode: images/stories/<id>/1.jpg, 2.jpg … (made with any AI picture tool, placed in the repo). Without them the code-drawn scene is used.
+  const images = []; for (let i = 1; i <= 12; i++) { const f = `images/stories/${id}/${i}.jpg`; if (fs.existsSync(f)) images.push(f); else break; }
+  const cfg = { story: 'tnstory', scene: id, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }) => ({ sub, w })), sfx, sources: s.sources, ...(images.length ? { images, beatImg: s.beatImg } : {}) };
   return { cfg, lines: beats.map((b) => b.speak) };
 }
 

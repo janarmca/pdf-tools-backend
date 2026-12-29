@@ -13,6 +13,8 @@ for (const [id, s] of Object.entries(TNSTORIES)) {
   ok(c.title.length <= 100 && c.youtube.includes('pdftoolsindia.com') && c.youtube.includes('ஆதாரங்கள்'), id + ': caption has title ≤100, site and sources');
   ok(!/[<>]/.test(c.youtube) && c.youtubeTags.join(',').length < 400, id + ': youtube text/tags are safe');
 }
+{ const p = buildTnStoryPlan('kallanai', 1); const n = p.cfg.images ? p.cfg.images.length : 0;
+  ok(n === 4 && p.cfg.beatImg.length === p.cfg.beats.length && p.cfg.beatImg.every((i) => i >= 0 && i < n), 'kallanai: picture mode, every beat points to an existing picture'); }
 const scene = fs.readFileSync(new URL('../.github/scripts/anim/tnstory.js', import.meta.url), 'utf8');
 ok(/window\.render\s*=/.test(scene) && /window\.DUR/.test(scene), 'scene exposes render() and DUR');
 const anim = fs.readFileSync(new URL('../.github/scripts/promo-anim.mjs', import.meta.url), 'utf8');

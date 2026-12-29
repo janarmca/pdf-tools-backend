@@ -27,6 +27,9 @@ const src = mk(esc(C.sources || ''), { left: '50px', top: '1640px', width: '980p
 const cta = mk(`<div style="font-weight:700;font-size:38px;opacity:.9">தமிழ்நாட்டின் கதைகள் தினமும்</div><div style="font:900 62px 'Inter',sans-serif;background:#FFD54A;color:#14182b;border-radius:999px;padding:24px 50px;margin-top:14px;display:inline-block">pdftoolsindia.com</div>`, { left: '0', top: '1650px', width: '1080px', textAlign: 'center' });
 const foot = mk('Follow செய்யுங்கள் · அடுத்த கதை நாளை', { left: '0', top: '1840px', width: '1080px', textAlign: 'center', font: "700 34px 'Noto Sans Tamil','Inter',sans-serif", opacity: .85 });
 const st = card.querySelector('#st'), sv = panel.querySelector('#sv');
+// Picture mode: C.images = [url...], C.beatImg[i] = which picture beat i shows (Ken Burns zoom + cross-fade). No code-drawn scene is used then.
+const PIC = Array.isArray(C.images) && C.images.length ? C.images.map((u, i) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;inset:-8%;background:url("${u}") center/cover no-repeat;opacity:0;will-change:transform`; panel.appendChild(d); return d; }) : null;
+if (PIC) sv.style.display = 'none';
 
 // ---------- scene pieces (viewBox 1000 x 1000, sea level 600, deck 520) ----------
 const DECK = 520, SEA = 600;
@@ -54,11 +57,22 @@ const SCENE = { // beat index -> mode
 const smooth = (x) => x * x * (3 - 2 * x);
 const bump = (lp) => smooth(seg(lp, .12, .38)) * (1 - smooth(seg(lp, .62, .88)));
 
+function renderPics(tr, cur, lp) {
+  const want = (C.beatImg && C.beatImg[cur] != null ? C.beatImg[cur] : Math.min(cur, PIC.length - 1));
+  PIC.forEach((d, i) => {
+    const first = (() => { for (let b = 0; b < nB; b++) if ((C.beatImg ? C.beatImg[b] : Math.min(b, PIC.length - 1)) === i) return b; return -1; })();
+    const sT = first >= 0 ? times[first][0] : 1e9, lastB = (() => { let l = -1; for (let b = 0; b < nB; b++) if ((C.beatImg ? C.beatImg[b] : Math.min(b, PIC.length - 1)) === i) l = b; return l; })(), eT = lastB >= 0 ? times[lastB][1] : -1;
+    const fadeIn = seg(tr, sT - .05, sT + .5), fadeOut = 1 - seg(tr, eT - .1, eT + .5), o = i === want ? 1 : Math.min(fadeIn, fadeOut);
+    const k = clamp((tr - sT) / Math.max(1, eT - sT)), dir = i % 2 ? -1 : 1;
+    d.style.opacity = clamp(o); d.style.transform = `translate(${dir * (k - .5) * 50}px,${(k - .5) * -30}px) scale(${1.04 + .12 * k})`;
+  });
+}
 window.render = (tr) => {
   tf(brand, 0, 0, 1, 1); prog.style.transform = `scaleX(${clamp(tr / T)})`;
   let cur = 0; for (let i = 0; i < nB; i++) if (tr >= times[i][0]) cur = i;
   const [s0, s1] = times[cur], lp = clamp((tr - s0) / Math.max(.1, s1 - s0)), b = B[cur], mode = SCENE[Math.min(cur, 6)] || 'new';
   const last = cur === nB - 1;
+  if (PIC) { renderPics(tr, cur, lp); chip.textContent = ''; tf(chip, 0, 0, 1, 0); }
   let g = '', chipTxt = b.tag || '';
   const dawn = mode === 'swap' || mode === 'new';
   g += sky(dawn) + sun(tr, dawn) + cloud(((tr * 14) % 1300) - 150, 120, 1.1) + cloud(((tr * 9 + 500) % 1300) - 150, 220, .8) + sea(tr) + land();
@@ -67,8 +81,7 @@ window.render = (tr) => {
   if (mode === 'old') { const o = bump(lp); g += oldBridge(1, o, 1) + people(16, tr) + ship(-120 + 1240 * eio(lp), tr); chipTxt = `✂️ 16 பேர் · ⏱ ${Math.round(45 * eio(lp))} / 45 நிமிடம்`; }
   if (mode === 'swap') { const q = eio(lp); g += oldBridge(1, 0, 1 - .7 * q) + newBridge(q, 0, q); chipTxt = '📅 6 ஏப்ரல் 2025'; }
   if (mode === 'new') { const l = bump(lp); g += newBridge(1, cur === 5 ? l : 0, 1) + (cur === 5 ? ship(-120 + 1240 * eio(lp), tr) : train(-300 + 1500 * eio(lp), '#2B8A3E')); if (cur === 5 && l > .85) g += arrowV(612, DECK - 170 + 2, DECK, '17 மீ'); chipTxt = cur === 5 ? '⬆️ 72.5 மீ தூக்கு பகுதி' : 'புதிய பாலம் ✨'; }
-  sv.innerHTML = g;
-  chip.textContent = chipTxt; tf(chip, 0, 0, 1, chipTxt ? 1 : 0);
+  if (!PIC) { sv.innerHTML = g; chip.textContent = chipTxt; tf(chip, 0, 0, 1, chipTxt ? 1 : 0); }
   const bp = eoBack(seg(tr, s0, s0 + .35)); if (st.textContent !== b.sub) st.textContent = b.sub;
   tf(card, 0, (1 - bp) * 36, .97 + .03 * bp, clamp(bp));
   tf(src, 0, 0, 1, last ? 0 : 1);
