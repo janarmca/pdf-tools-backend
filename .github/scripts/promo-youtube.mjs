@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { CATALOG } from '../../cloudflare/src/promo-catalog.js';
 import { buildPlan, makeAnimVideo, pick, istDay } from './promo-anim.mjs';
 import { pickFact, validateFacts, buildInfoPlan, buildInfoCaptions } from './promo-info.mjs';
+import { TNSTORIES, validateTnStories, buildTnStoryPlan, buildTnStoryCaptions } from './promo-story.mjs';
 import { buildCaptions } from './promo-tags.mjs';
 import { fetchTrends, chooseTool } from './promo-brain.mjs';
 import { loadNews, validateNews, pendingNews, newsTool, buildNewsPlan, buildNewsCaptions } from './promo-news.mjs';
@@ -165,11 +166,11 @@ const main = async () => {
   const metaEnv = { META_TOKEN: process.env.META_TOKEN || await setting('fb_page_token'), FB_PAGE_ID: process.env.FB_PAGE_ID || await setting('fb_page_id'), IG_USER_ID: process.env.IG_USER_ID || await setting('ig_user_id') };
   const meta = metaConfigured(metaEnv);
   if (!refresh && !meta.facebook && !meta.instagram && !process.env.DRY_RUN) return console.log('Nothing is connected yet (YouTube on the admin page; Facebook/Instagram via the META_* secrets).');
-  if (!process.env.TOOL && (await sql(SHORT_TODAY_SQL)).length) return console.log('A Short was already posted today.');
+  if (!process.env.TOOL && !process.env.TNSTORY && (await sql(SHORT_TODAY_SQL)).length) return console.log('A Short was already posted today.');
   // The brain picks today's tool from Google Trends (India) + the Indian calendar + evergreen demand, avoiding tools posted recently.
   let t, why = null, news = null;
   // A pending "what's new" announcement goes first (logo + news + 3 steps + our info); otherwise the tool-of-the-day brain chooses.
-  if (!process.env.TOOL) {
+  if (!process.env.TOOL && !process.env.TNSTORY) {
     const items = loadNews(); const bad = validateNews(items); if (bad.length) throw new Error('promo-news.json: ' + bad.join('; '));
     const sentIds = (await sql("select distinct tool_id from promo_posts where tool_id like 'news:%' and status = 'sent'").catch(() => [])).map((r) => r.tool_id);
     const recent = (await sql("select 1 from promo_posts where tool_id like 'news:%' and status = 'sent' and created_at >= datetime('now', '-1 day')").catch(() => [])).length > 0;
@@ -178,11 +179,15 @@ const main = async () => {
   }
   // "Did you know?" days: one true fact + how to do it with the matching tool (promo-info.mjs). A pending news item still goes first.
   let fact = null;
-  if (!news && process.env.ANIM !== '0' && !(process.env.TOOL && !process.env.FACT) && (process.env.FACT || (['', 'auto'].includes(process.env.STORY || '') ? pick(istDay()).story : process.env.STORY) === 'info')) {
+  // Tamil Nadu true-story Reel (about a minute, original code-drawn scenes). Only when TNSTORY=<id> is given.
+  const tnId = process.env.TNSTORY || '';
+  if (tnId) { const bad = validateTnStories(); if (bad.length) throw new Error('promo-story.mjs: ' + bad.join('; ')); if (!TNSTORIES[tnId]) throw new Error('No Tamil Nadu story with id ' + tnId + '. Known: ' + Object.keys(TNSTORIES).join(', ')); }
+  if (!tnId && !news && process.env.ANIM !== '0' && !(process.env.TOOL && !process.env.FACT) && (process.env.FACT || (['', 'auto'].includes(process.env.STORY || '') ? pick(istDay()).story : process.env.STORY) === 'info')) {
     const badFacts = validateFacts(CATALOG); if (badFacts.length) throw new Error('promo-info.mjs: ' + badFacts.join('; '));
     fact = pickFact(istDay(), process.env.FACT || '');
   }
-  if (news) { t = newsTool(news); console.log('News Short:', news.id); }
+  if (tnId) { t = { id: 'tnstory:' + tnId, name: TNSTORIES[tnId].title, ta: TNSTORIES[tnId].title, paid: false, cat: 'education', icon: '🌉', url: 'https://pdftoolsindia.com' }; console.log('Tamil Nadu story:', tnId); }
+  else if (news) { t = newsTool(news); console.log('News Short:', news.id); }
   else if (fact) { t = CATALOG.find((x) => x.id === fact.tool); console.log('Fact Short:', fact.id, '->', t.id); }
   else if (process.env.TOOL) t = CATALOG.find((x) => x.id === process.env.TOOL);
   else {
@@ -198,7 +203,7 @@ const main = async () => {
   console.log('Tool:', t.id);
   // Animated funny story (a different one each day, made by code only). If anything in it fails the old still slide is used, so a Short is always made.
   const infoCap = fact ? buildInfoCaptions(fact, t) : null;
-  let plan = news ? buildNewsPlan(news) : fact ? buildInfoPlan(fact, t) : process.env.ANIM === '0' ? null : buildPlan(t, undefined, { story: process.env.STORY });
+  let plan = tnId ? buildTnStoryPlan(tnId, istDay()) : news ? buildNewsPlan(news) : fact ? buildInfoPlan(fact, t) : process.env.ANIM === '0' ? null : buildPlan(t, undefined, { story: process.env.STORY });
   let voice = await makeVoice(plan ? animSpeech(plan.lines) : speechText(t));
   let secs, kind = 'still slide';
   if (plan) {
@@ -211,7 +216,7 @@ const main = async () => {
     execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1080,2100', '--virtual-time-budget=8000', `--screenshot=${process.cwd()}/slide.png`, `file://${process.cwd()}/slide.html`], { stdio: 'inherit' });
     secs = makeVideo(voice);
   }
-  const cap = newsCap || infoCap || buildCaptions(t);
+  const cap = tnId ? buildTnStoryCaptions(tnId) : newsCap || infoCap || buildCaptions(t);
   const hot = why?.trend ? `🔥 இப்போ trending: ${why.trend}\n\n` : '';
   fs.writeFileSync('social-captions.txt', `=== INSTAGRAM (Reel caption) ===\n${hot}${cap.instagram}\n\n=== FACEBOOK (Reel/post caption) ===\n${hot}${cap.facebook}\n\n=== YOUTUBE (description) ===\n${cap.youtube}\n\nBrain: ${why ? why.reason : 'forced tool'}\n`);
   console.log('Video', secs + 's', kind, voice ? 'with Tamil voice' : 'silent');
@@ -219,7 +224,7 @@ const main = async () => {
   let failed = null;
   if (refresh) {
     try {
-      const v = await upload(await accessToken(refresh), 'short.mp4', t, post?.text, newsCap || infoCap);
+      const v = await upload(await accessToken(refresh), 'short.mp4', t, post?.text, tnId ? cap : newsCap || infoCap);
       await log(t.id, 'sent', v.id, v.status?.privacyStatus === 'private' ? 'uploaded as private (YouTube API audit needed for public)' : (voice ? null : 'uploaded WITHOUT voice (Tamil voice service unreachable)'));
       console.log('Uploaded https://youtube.com/shorts/' + v.id, v.status?.privacyStatus);
     } catch (e) { await log(t.id, 'failed', null, String(e.message).slice(0, 300)).catch(() => {}); failed = e; console.log('YouTube failed:', e.message); }

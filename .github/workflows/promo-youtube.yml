@@ -35,6 +35,10 @@ on:
         type: choice
         options: [auto, info, reject, queue, beard]
         default: auto
+      tnstory:
+        description: 'Tamil Nadu true story Reel (about 1 minute) — story id, e.g. pamban (empty = normal daily Short)'
+        type: string
+        default: ''
       gemini_voice:
         description: 'Gemini voice name (Kore, Aoede, Leda, Zephyr = female; Charon, Puck, Orus, Fenrir = male)'
         type: string
@@ -47,7 +51,7 @@ concurrency:
 jobs:
   short:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -80,6 +84,7 @@ jobs:
           GEMINI_VOICE: ${{ inputs.gemini_voice }}
           PRIVACY: ${{ inputs.privacy }}
           STORY: ${{ inputs.story }}
+          TNSTORY: ${{ inputs.tnstory }}
         run: node .github/scripts/promo-youtube.mjs
 
       - name: Keep the video

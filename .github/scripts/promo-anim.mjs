@@ -121,7 +121,7 @@ export const pageHtml = (cfg, fontFace) => `<!doctype html><meta charset="utf-8"
 .pill{width:660px;text-align:center;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);border-radius:999px;padding:16px 34px;font-weight:800;font-size:44px;white-space:nowrap}
 .cta{background:#FFD54A;color:#14182b;font:900 76px/1 'Inter',sans-serif;border-radius:999px;padding:34px 56px;white-space:nowrap;box-shadow:0 12px 0 rgba(0,0,0,.3)}
 .conf{width:26px;height:44px;border-radius:5px}</style>
-<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js', kathai: 'kathai.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
+<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js', kathai: 'kathai.js', tnstory: 'tnstory.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
 
 // Renders every frame (30 fps) to frames/ ; returns the number of frames.
 export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = null) {
@@ -145,9 +145,9 @@ export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = nu
 
 const audioSeconds = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString().trim()) || 0;
 // Story length follows the voice (so the voice is never cut), between 0.85x and 1.78x of the nominal beats (<= 30 s).
-export const stretch = (voiceSecs, nom = NOM) => (voiceSecs ? Math.min(30 / nom, Math.max(0.85, (voiceSecs + 1.2) / nom)) : 1);
+export const stretch = (voiceSecs, nom = NOM, max = 30) => (voiceSecs ? Math.min(max / nom, Math.max(0.85, (voiceSecs + 1.2) / nom)) : 1);
 export async function makeAnimVideo(plan, voice, fontFace, out = 'short.mp4') {
-  const k = stretch(voice ? audioSeconds(voice) : 0, plan.cfg.nom || NOM); plan.cfg.k = k;
+  const k = stretch(voice ? audioSeconds(voice) : 0, plan.cfg.nom || NOM, plan.cfg.max || 30); plan.cfg.k = k;
   const n = await renderFrames(plan.cfg, fontFace); const dur = n / 30;
   makeSfx(plan.cfg.story, k, 'sfx.wav', dur, plan.cfg.sfx);
   const args = ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'anim-frames/f%04d.jpg', '-i', 'sfx.wav'];

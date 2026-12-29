@@ -710,3 +710,11 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 - `memoryvault`: notes in localStorage key `pti_memvault_v1` ONLY (never uploaded), search/tag/edit/delete, JSON backup + restore + TXT export; logic `memClean/memImport/memSearch` in util-core.js (tested). Honest warning on page: clearing browser data loses notes → backup.
 - `futureready`: 8 scenarios (paid tools, job change, forgetting, fake info, scams, privacy, lock-out, learning gap) with early signs + tick-list (key `pti_futureready_v1`) and "save to vault". Worded as possibilities, NOT predictions. India-specific facts used: helpline 1930 and cybercrime.gov.in.
 - New group "நினைவு & எதிர்காலம்", SEO EN/TA, posters, promo-news `memory-future` (from 2026-12-30), sw v142, `?v=20261226c`. Browser-tested headless (save/search/persist/backup/delete/restore, tick, save-to-vault).
+
+## UPDATE_114 — Tamil Nadu true-story Reels (about 1 minute), first story: Pamban Bridge
+- User (29 Dec): wants YouTube Reels telling real, interesting Tamil Nadu stories with animated pictures (a sample AI picture was only a STYLE reference — do not copy it); about 1 minute is fine.
+- New: `.github/scripts/promo-story.mjs` (stories: id → beats {say, sub}, `facts` with a source for EVERY claim, captions), `.github/scripts/anim/tnstory.js` (original code-drawn SVG scenes — no AI images, no photos), renderer map + `stretch(…, max)` in `promo-anim.mjs` (story length follows the voice, cap `cfg.max` = 100 s), `promo-youtube.mjs` (env `TNSTORY=<id>`, bypasses the "one Short per day" check and the news/fact logic), workflow input `tnstory` (timeout raised to 40 min; a 65 s silent render took ~2 min locally).
+- Run: Actions → "Promotion — daily Short" → tnstory = `pamban` (privacy = private first to check the voice).
+- Pamban facts (sources in the file): 1911 start, opened 24 Feb 1914, Scherzer rolling lift span, 16 people / 45 min (Deccan Herald), new bridge opened 6 Apr 2025, 72.5 m lift span rises 17 m (PIB, Drishti, Tribune). Dates/figures vary slightly between sources (bridge length 2.07/2.08 km, cost) — those are NOT used.
+- Not yet: daily rotation (manual only), more stories (ideas: Kallanai — facts verified 29 Dec, Keezhadi, Thirukkural — verify before use), real voice check on the Gemini voice for the 700-character script.
+- Tests: tests/promo-story.test.mjs.
