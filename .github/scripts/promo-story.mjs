@@ -28,6 +28,28 @@ export const TNSTORIES = {
     sources: 'ஆதாரம்: Wikipedia, GKToday, The Better India',
     captionEn: 'The true story of Kallanai (Grand Anicut), a stone dam on the Kaveri in Tamil Nadu still in use after about 2000 years.',
   },
+  keezhadi: {
+    title: 'வைகைக் கரையில் புதைந்த பழங்கால நகரம் — கீழடி',
+    scene: 'tnstory', tags: ['Keezhadi', 'Keeladi', 'Vaigai', 'TamilNadu'], needsImages: true,
+    beatImg: [0, 0, 1, 2, 2, 3],
+    beats: [
+      { say: 'வைகை ஆற்றங்கரையில, ஒரு கிராமத்துக்கு அடியில, புதைஞ்சு கிடந்த ஒரு பழங்கால குடியிருப்பு! அது எங்க தெரியுமா?', sub: 'மண்ணுக்குள் புதைந்த\nபழங்காலக் குடியிருப்பு? 🤔' },
+      { say: 'மதுரைக்குப் பக்கத்துல, சிவகங்கை மாவட்டத்துல இருக்கிற கீழடி தான் அது. ஆயிரத்து பதினாலுல இருந்து அகழாய்வு நடக்குது.', sub: 'கீழடி · சிவகங்கை மாவட்டம்\nஅகழாய்வு: 2014 முதல்' },
+      { say: 'மாநில தொல்லியல் துறை அறிக்கைப்படி, செங்கல் கட்டடங்கள், வளைய கிணறுகள், கூரை ஓடுகள், தண்ணீர் குழாய்கள் கிடைச்சிருக்கு. திட்டமிட்டு அமைச்சதா தெரியுது.', sub: '🧱 செங்கல் கட்டடங்கள்\nவளைய கிணறுகள் · கூரை ஓடுகள்' },
+      { say: 'பானை ஓடுகள்ல தமிழ்-பிராமி எழுத்துகள் இருக்கு. இரண்டாயிரத்து பத்தொன்பது அறிக்கைப்படி, ஐம்பதுக்கும் மேற்பட்ட ஓடுகள்!', sub: '🏺 தமிழ்-பிராமி எழுத்துள்ள\n50+ பானை ஓடுகள் (2019)' },
+      { say: 'இந்தக் குடியிருப்பு, கிட்டத்தட்ட கி.மு. ஆறாம் நூற்றாண்டு வரை பழசுன்னு மாநில தொல்லியல் துறை சொல்லுது. ஆனா இந்தக் காலத்தைப் பத்தி நிபுணர்கள் மத்தியில விவாதமும் இருக்கு.', sub: '~கி.மு. 6-ம் நூற்றாண்டு (துறை)\nகாலம் பற்றி விவாதமும் உண்டு' },
+      { say: 'மண்ணுக்குள்ள இருந்து இன்னும் கதைகள் வெளிய வந்துட்டே இருக்கு. இந்த மாதிரி உண்மைக் கதைகளுக்கு, ஃபாலோ பண்ணுங்க!', sub: 'ஃபாலோ செய்யுங்கள்!' },
+    ],
+    facts: [
+      ['Keezhadi (Keeladi) in Sivaganga district, about 12 km south-east of Madurai, on the bank of the Vaigai; excavated by the ASI and the Tamil Nadu State Department of Archaeology', 'Wikipedia "Keezhadi excavation site"; Wikipedia "Chronology of Tamil history"; Roampedia'],
+      ['Excavations since 2014', 'International Journal of Tamil Language and Literary Studies (2021), A. Raja (DOAJ)'],
+      ['Brick buildings, tiled roofs, ring wells and pipelines — a planned settlement, according to the Tamil Nadu State Department of Archaeology report of 19 Sep 2019', 'Shanmugam IAS notes summarising the 2019 TN report'],
+      ['More than 50 pottery pieces with Tamil-Brahmi inscriptions recovered (reported 2019 by T. Udayachandran, state commissioner of archaeology)', 'AncientPages, 25 Sep 2019'],
+      ['State department places the settlement around the 6th century BCE (about 580 BCE); the earliest dating is debated by experts', 'Shanmugam IAS notes; Wikipedia "Keezhadi" (cites The Wire "Experts Question Dates…")'],
+    ],
+    sources: 'ஆதாரம்: Wikipedia, TN தொல்லியல் துறை அறிக்கை (2019) · படங்கள் கற்பனை ஓவியங்கள்',
+    captionEn: 'The true story of Keezhadi (Keeladi), the Sangam-age settlement being excavated on the Vaigai near Madurai, Tamil Nadu. Dates are debated by experts.',
+  },
   pamban: {
     title: 'கடல் மேல ரயில்! பாம்பன் பாலம் கதை',
     scene: 'tnstory', tags: ['Pamban', 'Rameswaram', 'TamilNadu'],
@@ -72,6 +94,7 @@ export function buildTnStoryPlan(id, day = 0) {
   beats.forEach((b, i) => { sfx.push([i === 0 ? 'whoosh' : i === beats.length - 1 ? 'chime' : 'ting', 0.4 + (acc / sum) * (nom - 1.3)]); acc += b.w; });
   // picture mode: images/stories/<id>/1.jpg, 2.jpg … (made with any AI picture tool, placed in the repo). Without them the code-drawn scene is used.
   const images = []; for (let i = 1; i <= 12; i++) { const f = `images/stories/${id}/${i}.jpg`; if (fs.existsSync(f)) images.push(f); else break; }
+  if (s.needsImages && !images.length) throw new Error(`Story "${id}" needs its pictures: add images/stories/${id}/1.jpg … ${Math.max(...s.beatImg) + 1}.jpg to the repo first.`);
   const cfg = { story: 'tnstory', scene: id, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }) => ({ sub, w })), sfx, sources: s.sources, ...(images.length ? { images, beatImg: s.beatImg } : {}) };
   return { cfg, lines: beats.map((b) => b.speak) };
 }

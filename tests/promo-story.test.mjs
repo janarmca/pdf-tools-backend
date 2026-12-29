@@ -4,6 +4,7 @@ import { TNSTORIES, validateTnStories, buildTnStoryPlan, buildTnStoryCaptions } 
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 ok(validateTnStories().length === 0, 'all stories valid: ' + validateTnStories().join('; '));
 for (const [id, s] of Object.entries(TNSTORIES)) {
+  if (s.needsImages && !fs.existsSync(`images/stories/${id}/1.jpg`)) { ok(validateTnStories().length === 0, id + ': waiting for pictures (data valid)'); continue; }
   const p = buildTnStoryPlan(id, 5);
   ok(p.cfg.story === 'tnstory' && p.lines.length === s.beats.length && p.cfg.beats.length === s.beats.length, id + ': plan has one voice line per beat');
   ok(p.cfg.nom >= 30 && p.cfg.nom * 1.2 <= p.cfg.max, id + ': nominal length fits the 100 s cap (' + p.cfg.nom + ' s)');
@@ -15,6 +16,8 @@ for (const [id, s] of Object.entries(TNSTORIES)) {
 }
 { const p = buildTnStoryPlan('kallanai', 1); const n = p.cfg.images ? p.cfg.images.length : 0;
   ok(n === 4 && p.cfg.beatImg.length === p.cfg.beats.length && p.cfg.beatImg.every((i) => i >= 0 && i < n), 'kallanai: picture mode, every beat points to an existing picture'); }
+{ let msg = ''; try { buildTnStoryPlan('keezhadi', 1); } catch (e) { msg = e.message; }
+  ok(/needs its pictures/.test(msg), 'keezhadi: refuses to render the bridge drawing when its pictures are missing'); }
 const scene = fs.readFileSync(new URL('../.github/scripts/anim/tnstory.js', import.meta.url), 'utf8');
 ok(/window\.render\s*=/.test(scene) && /window\.DUR/.test(scene), 'scene exposes render() and DUR');
 const anim = fs.readFileSync(new URL('../.github/scripts/promo-anim.mjs', import.meta.url), 'utf8');
