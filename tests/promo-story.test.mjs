@@ -16,8 +16,10 @@ for (const [id, s] of Object.entries(TNSTORIES)) {
 }
 { const p = buildTnStoryPlan('kallanai', 1); const n = p.cfg.images ? p.cfg.images.length : 0;
   ok(n === 4 && p.cfg.beatImg.length === p.cfg.beats.length && p.cfg.beatImg.every((i) => i >= 0 && i < n), 'kallanai: picture mode, every beat points to an existing picture'); }
-{ let msg = ''; try { buildTnStoryPlan('keezhadi', 1); } catch (e) { msg = e.message; }
-  ok(/needs its pictures/.test(msg), 'keezhadi: refuses to render the bridge drawing when its pictures are missing'); }
+{ const need = Object.entries(TNSTORIES).filter(([, s]) => s.needsImages); let good = true;
+  for (const [id, s] of need) { const have = fs.existsSync(`images/stories/${id}/1.jpg`); let threw = false; try { buildTnStoryPlan(id, 1); } catch (e) { threw = /needs its pictures/.test(e.message); }
+    if (have === threw) good = false; if (have) for (let i = 1; i <= Math.max(...s.beatImg) + 1; i++) if (!fs.existsSync(`images/stories/${id}/${i}.jpg`)) good = false; }
+  ok(good, 'picture-only stories: either all pictures exist, or the plan refuses (never falls back to the bridge drawing)'); }
 const scene = fs.readFileSync(new URL('../.github/scripts/anim/tnstory.js', import.meta.url), 'utf8');
 ok(/window\.render\s*=/.test(scene) && /window\.DUR/.test(scene), 'scene exposes render() and DUR');
 const anim = fs.readFileSync(new URL('../.github/scripts/promo-anim.mjs', import.meta.url), 'utf8');
