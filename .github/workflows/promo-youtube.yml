@@ -35,6 +35,10 @@ on:
         type: choice
         options: [auto, info, reject, queue, beard]
         default: auto
+      fact:
+        description: 'Fact / story id from promo-info.mjs to make now, e.g. m-div9, s-thunder (empty = automatic). Use with story = info'
+        type: string
+        default: ''
       tnstory:
         description: 'Tamil Nadu true story Reel (about 1 minute) — story id, e.g. pamban (empty = normal daily Short)'
         type: string
@@ -85,6 +89,7 @@ jobs:
           PRIVACY: ${{ inputs.privacy }}
           STORY: ${{ inputs.story }}
           TNSTORY: ${{ inputs.tnstory }}
+          FACT: ${{ inputs.fact }}
         run: node .github/scripts/promo-youtube.mjs
 
       - name: Keep the video

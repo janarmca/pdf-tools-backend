@@ -726,3 +726,4 @@ Full audit report: reports "மூன்று நாள் பணிகள் �
 ### UPDATE_114c — `keezhadi` story (waiting for pictures)
 - Facts + sources are in promo-story.mjs (dating is DEBATED — the Reel says so; "pictures are imagined drawings" is on the source line). `needsImages: true`: the run stops with a clear message until `images/stories/keezhadi/1.jpg … 4.jpg` are in the repo (picture map [0,0,1,2,2,3]); otherwise the code-drawn BRIDGE scene would be shown by mistake.
 - 30 Dec: the 4 Keezhadi pictures (owner-made AI pictures, 864×1152) are now in `images/stories/keezhadi/1-4.jpg`; story ready to run with `tnstory=keezhadi` (private first). Remind owner to check the picture tool's commercial-use terms.
+- 30 Dec: added workflow input `fact` (env FACT) so a single story/fact id (e.g. m-div9) can be run on demand.
