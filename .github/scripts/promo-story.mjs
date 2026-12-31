@@ -77,6 +77,7 @@ export const TNSTORIES = {
   },
   chandrayaan: {
     emoji: '🌕',
+    clipBeat: 5, // beat 5 shows videos/stories/chandrayaan/landing.mp4 (Blender 3D landing) when that file exists
     title: 'நிலவுக்கு வழி காட்டிய ரெண்டு தமிழ்ப் பள்ளி மாணவர்கள்',
     scene: 'chandrayaan', tags: ['Chandrayaan', 'ISRO', 'Annadurai', 'Veeramuthuvel', 'TamilNadu'],
     beats: [
@@ -121,7 +122,8 @@ export function buildTnStoryPlan(id, day = 0) {
   // picture mode: images/stories/<id>/1.jpg, 2.jpg … (made with any AI picture tool, placed in the repo). Without them the code-drawn scene is used.
   const images = []; for (let i = 1; i <= 12; i++) { const f = `images/stories/${id}/${i}.jpg`; if (fs.existsSync(f)) images.push(f); else break; }
   if (s.needsImages && !images.length) throw new Error(`Story "${id}" needs its pictures: add images/stories/${id}/1.jpg … ${Math.max(...s.beatImg) + 1}.jpg to the repo first.`);
-  const cfg = { story: 'tnstory', scene: id, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }) => ({ sub, w })), sfx, sources: s.sources, ...(images.length ? { images, beatImg: s.beatImg } : {}) };
+  const clipFile = `videos/stories/${id}/landing.mp4`; const clips = s.clipBeat != null && fs.existsSync(clipFile) ? [{ file: clipFile, beat: s.clipBeat }] : [];
+  const cfg = { story: 'tnstory', scene: id, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }) => ({ sub, w })), sfx, sources: s.sources, ...(clips.length ? { clips } : {}), ...(images.length ? { images, beatImg: s.beatImg } : {}) };
   return { cfg, lines: beats.map((b) => b.speak) };
 }
 

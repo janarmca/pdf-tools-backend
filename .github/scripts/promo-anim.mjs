@@ -153,6 +153,19 @@ export async function makeAnimVideo(plan, voice, fontFace, out = 'short.mp4') {
   const args = ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'anim-frames/f%04d.jpg', '-i', 'sfx.wav'];
   let filter = '[1:a]volume=0.55[a]';
   if (voice) { args.push('-i', voice); filter = '[1:a]volume=0.45[s];[2:a]adelay=300|300,aresample=44100,volume=1.2[v];[s][v]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]'; }
-  execFileSync('ffmpeg', [...args, '-filter_complex', filter, '-map', '0:v', '-map', '[a]', '-t', String(dur), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-r', '30', '-g', '60', '-movflags', '+faststart', out], { stdio: 'inherit' });
+  // Optional real video clip (e.g. a Blender 3D shot) shown in the picture panel during one beat: cfg.clips = [{ file, beat }]
+  let vmap = '0:v';
+  const clip = (plan.cfg.clips || [])[0];
+  if (clip && fs.existsSync(clip.file)) {
+    const B = plan.cfg.beats, SUM = B.reduce((x, y) => x + y.w, 0), T = (plan.cfg.nom || NOM) * k, T0 = 0.4, T1 = T - 0.9;
+    let acc = 0, st = 0, en = 0; B.forEach((bb, i) => { const s0 = T0 + (acc / SUM) * (T1 - T0); acc += bb.w; if (i === clip.beat) { st = s0; en = T0 + (acc / SUM) * (T1 - T0); } });
+    const cd = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', clip.file]).toString()) || 10;
+    const win = Math.max(1, en - st), ci = args.filter((x) => x === '-i').length;
+    args.push('-i', clip.file);
+    const R = 44; // same rounded corners as the picture panel
+    filter += `;[${ci}:v]scale=1000:-2,crop=1000:1000:0:'(ih-1000)*0.4',setpts=(PTS-STARTPTS)*${(win / cd).toFixed(4)}+${st.toFixed(3)}/TB,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(gt(abs(X-W/2),W/2-${R})*gt(abs(Y-H/2),H/2-${R})*gt(hypot(abs(X-W/2)-(W/2-${R}),abs(Y-H/2)-(H/2-${R})),${R}),0,255)'[cv];[0:v][cv]overlay=40:150:enable='between(t,${st.toFixed(3)},${en.toFixed(3)})':eof_action=pass[vo]`;
+    vmap = '[vo]';
+  }
+  execFileSync('ffmpeg', [...args, '-filter_complex', filter, '-map', vmap, '-map', '[a]', '-t', String(dur), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-r', '30', '-g', '60', '-movflags', '+faststart', out], { stdio: 'inherit' });
   return dur;
 }

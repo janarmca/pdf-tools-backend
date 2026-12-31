@@ -8,12 +8,18 @@ on:
       kaggle_user:
         description: 'Your Kaggle username (the name in your profile link, not secret)'
         required: true
+      story_id:
+        description: 'Save the finished clip as videos/stories/<this id>/landing.mp4 for that story Reel (empty = do not save)'
+        default: 'chandrayaan'
       res:
         description: 'Resolution WxH'
         default: '720x1280'
       samples:
         description: 'Cycles samples (higher = cleaner but slower)'
         default: '64'
+
+permissions:
+  contents: write
 
 jobs:
   render:
@@ -62,3 +68,13 @@ jobs:
           path: out/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Save the clip into the repo (used by the story Reel)
+        if: ${{ inputs.story_id != '' }}
+        env:
+          ID: ${{ inputs.story_id }}
+        run: |
+          test -f out/lander.mp4 || { echo "no lander.mp4 in the Kaggle output"; exit 1; }
+          mkdir -p "videos/stories/$ID"; cp out/lander.mp4 "videos/stories/$ID/landing.mp4"
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add "videos/stories/$ID/landing.mp4"; git commit -m "3D landing clip for story $ID (Kaggle GPU render)"
+          git pull -q --rebase; git push
