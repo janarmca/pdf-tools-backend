@@ -6,6 +6,7 @@ import { PALETTES } from './promo-anim.mjs';
 
 export const TNSTORIES = {
   kallanai: {
+    emoji: '🌊',
     title: 'இரண்டாயிரம் வருஷம் தாண்டியும் நிக்கும் கல்லணை',
     scene: 'tnstory', tags: ['Kallanai', 'GrandAnicut', 'Kaveri', 'TamilNadu'],
     // pictures: images/stories/kallanai/1.jpg … ; beatImg[i] = picture shown in beat i (0-based picture index)
@@ -29,6 +30,7 @@ export const TNSTORIES = {
     captionEn: 'The true story of Kallanai (Grand Anicut), a stone dam on the Kaveri in Tamil Nadu still in use after about 2000 years.',
   },
   keezhadi: {
+    emoji: '🏺',
     title: 'வைகைக் கரையில் புதைந்த பழங்கால நகரம் — கீழடி',
     scene: 'tnstory', tags: ['Keezhadi', 'Keeladi', 'Vaigai', 'TamilNadu'], needsImages: true,
     beatImg: [0, 0, 1, 2, 2, 3],
@@ -74,6 +76,7 @@ export const TNSTORIES = {
     captionEn: 'The true story of the Pamban Bridge, Tamil Nadu — a sea bridge from 1914 and the new 2025 vertical-lift bridge.',
   },
   chandrayaan: {
+    emoji: '🌕',
     title: 'நிலவுக்கு வழி காட்டிய ரெண்டு தமிழ்ப் பள்ளி மாணவர்கள்',
     scene: 'chandrayaan', tags: ['Chandrayaan', 'ISRO', 'Annadurai', 'Veeramuthuvel', 'TamilNadu'],
     beats: [
@@ -128,5 +131,5 @@ export function buildTnStoryCaptions(id) {
   const tags = ['#TamilNadu', '#TamilStory', '#DidYouKnow', ...s.tags.map((t) => '#' + t), '#PDFToolsIndia'];
   const foot = `\n\n👉 இலவச Tamil + English tools: https://${site}\n▶ YouTube @pdftoolsindia · 📸 Instagram pdftoolsindia · 📘 Facebook PDF Tools India\n\n`;
   const text = body + foot + tags.join(' ');
-  return { instagram: text, facebook: text, youtube: text + ' #Shorts', title: `🌉 ${s.title} | PDF Tools India #Shorts`.slice(0, 100), youtubeTags: ['tamil nadu', 'tamil story', 'did you know', 'pdf tools india', ...s.tags.map((x) => x.toLowerCase())] };
+  return { instagram: text, facebook: text, youtube: text + ' #Shorts', title: `${s.emoji || '🌉'} ${s.title} | PDF Tools India #Shorts`.slice(0, 100), youtubeTags: ['tamil nadu', 'tamil story', 'did you know', 'pdf tools india', ...s.tags.map((x) => x.toLowerCase())] };
 }
