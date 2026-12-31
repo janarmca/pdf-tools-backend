@@ -11,6 +11,14 @@ on:
       story_id:
         description: 'Save the finished clip as videos/stories/<this id>/landing.mp4 for that story Reel (empty = do not save)'
         default: 'chandrayaan'
+      scene:
+        description: 'Which 3D scene'
+        type: choice
+        options: [lander, poompuhar_underwater]
+        default: lander
+      frames:
+        description: 'Number of frames (24 per second; 72 = 3 s sample, 240 = 10 s)'
+        default: '240'
       res:
         description: 'Resolution WxH'
         default: '720x1280'
@@ -36,15 +44,17 @@ jobs:
         env:
           KUSER: ${{ inputs.kaggle_user }}
           RES: ${{ inputs.res }}
+          SCENE: ${{ inputs.scene }}
+          FRAMES: ${{ inputs.frames }}
           SAMPLES: ${{ inputs.samples }}
         run: |
           mkdir -p k
           python3 - <<'PY'
           import os, json
           t = open('kaggle/runner_template.py').read()
-          t = t.replace('__SCENE__', open('blender/lander_scene.py').read()).replace('__RES__', os.environ['RES']).replace('__SAMPLES__', os.environ['SAMPLES'])
+          t = t.replace('__SCENE__', open('blender/' + ('lander_scene' if os.environ['SCENE'] == 'lander' else os.environ['SCENE']) + '.py').read()).replace('__FRAMES__', os.environ['FRAMES']).replace('__RES__', os.environ['RES']).replace('__SAMPLES__', os.environ['SAMPLES'])
           open('k/script.py', 'w').write(t)
-          json.dump({'id': os.environ['KUSER'] + '/pti-lander-render', 'title': 'pti-lander-render', 'code_file': 'script.py', 'language': 'python', 'kernel_type': 'script',
+          json.dump({'id': os.environ['KUSER'] + '/pti-3d-render', 'title': 'pti-3d-render', 'code_file': 'script.py', 'language': 'python', 'kernel_type': 'script',
                      'is_private': True, 'enable_gpu': True, 'enable_internet': True, 'dataset_sources': [], 'competition_sources': [], 'kernel_sources': []}, open('k/kernel-metadata.json', 'w'))
           PY
       - name: Push and wait for the Kaggle run
@@ -53,7 +63,7 @@ jobs:
           KUSER: ${{ inputs.kaggle_user }}
         run: |
           kaggle kernels push -p k
-          ref="$KUSER/pti-lander-render"
+          ref="$KUSER/pti-3d-render"
           for i in $(seq 1 180); do
             sleep 40
             s=$(kaggle kernels status "$ref" 2>&1 | tail -1); echo "[$i] $s"
@@ -64,17 +74,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lander-3d
+          name: render-3d
           path: out/
           if-no-files-found: ignore
           retention-days: 7
       - name: Save the clip into the repo (used by the story Reel)
-        if: ${{ inputs.story_id != '' }}
+        if: ${{ inputs.story_id != '' && inputs.scene == 'lander' }}
         env:
           ID: ${{ inputs.story_id }}
         run: |
-          test -f out/lander.mp4 || { echo "no lander.mp4 in the Kaggle output"; exit 1; }
-          mkdir -p "videos/stories/$ID"; cp out/lander.mp4 "videos/stories/$ID/landing.mp4"
+          test -f out/render.mp4 || { echo "no render.mp4 in the Kaggle output"; exit 1; }
+          mkdir -p "videos/stories/$ID"; cp out/render.mp4 "videos/stories/$ID/landing.mp4"
           git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
           git add "videos/stories/$ID/landing.mp4"; git commit -m "3D landing clip for story $ID (Kaggle GPU render)"
           git pull -q --rebase; git push
