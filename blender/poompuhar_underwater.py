@@ -22,6 +22,39 @@ except Exception as e: print('GPU setup skipped', e)
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 sc.render.resolution_x, sc.render.resolution_y = W, H; sc.render.fps = 24; sc.frame_start, sc.frame_end = 1, 72
 N = lambda n, t: n.new(t)
+# ---- Poly Haven (CC0 = public domain, free for any use) real photo-scanned PBR textures, downloaded at render time. Falls back to the procedural material if offline.
+def ph_material(category, tile=.6, desat=1.0, name='ph', want=('2k', '1k')):
+    try:
+        import urllib.request, json
+        def get(u): return json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'pdftoolsindia-render'}), timeout=25))
+        lst = get('https://api.polyhaven.com/assets?t=textures&c=' + category)
+        aid = max(lst, key=lambda k: lst[k].get('download_count', 0)); fl = get('https://api.polyhaven.com/files/' + aid)
+        os.makedirs('/tmp/ph', exist_ok=True)
+        def img(mapname, cs):
+            for res in want:
+                try:
+                    u = fl[mapname][res]['jpg']['url']; p = f'/tmp/ph/{aid}_{mapname}.jpg'
+                    if not os.path.exists(p): urllib.request.urlretrieve(u, p)
+                    im = bpy.data.images.load(p); im.colorspace_settings.name = cs; return im
+                except Exception: continue
+            return None
+        dif, rou, nor = img('Diffuse', 'sRGB'), img('Rough', 'Non-Color'), img('nor_gl', 'Non-Color')
+        if dif is None: return None
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (tile, tile, tile); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        def tex(im):
+            t = nt.nodes.new('ShaderNodeTexImage'); t.image = im; t.projection = 'BOX'; t.projection_blend = .25; t.interpolation = 'Smart'; nt.links.new(mp.outputs['Vector'], t.inputs['Vector']); return t
+        td = tex(dif); out = td.outputs['Color']
+        if desat != 1.0:
+            hs = nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = desat; nt.links.new(out, hs.inputs['Color']); out = hs.outputs['Color']
+        nt.links.new(out, b.inputs['Base Color'])
+        if rou is not None: nt.links.new(tex(rou).outputs['Color'], b.inputs['Roughness'])
+        if nor is not None:
+            nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tex(nor).outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
+        print('Poly Haven texture used:', aid, '(CC0)'); return m, nt, b
+    except Exception as e:
+        print('Poly Haven texture skipped (using procedural):', str(e)[:90]); return None
+
 def newmat(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; return m, m.node_tree, m.node_tree.nodes['Principled BSDF']
 def caustic(nt, bsdf, strength=1.2, scale=1.1):
@@ -58,7 +91,10 @@ nz = N(nt.nodes, 'ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 40; n
 cr = N(nt.nodes, 'ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (.55, .5, .38, 1); cr.color_ramp.elements[1].color = (.85, .8, .62, 1)
 tcn = N(nt.nodes, 'ShaderNodeTexCoord'); nt.links.new(tcn.outputs['Object'], nz.inputs['Vector']); nt.links.new(nz.outputs['Fac'], cr.inputs['Fac']); nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
 bp = N(nt.nodes, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = .25; bp.inputs['Distance'].default_value = .02; nt.links.new(nz.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
-caustic(nt, b, .9); sand.data.materials.append(mt); bpy.ops.object.shade_smooth()
+caustic(nt, b, .9)
+_ph = ph_material('sand', .5, 1.0, 'ph_sand')
+if _ph: mt, nt, b = _ph; caustic(nt, b, .9)
+sand.data.materials.append(mt); bpy.ops.object.shade_smooth()
 # ---------- bricks: ring well with weathered, algae-covered bricks ----------
 mb, nt, b = newmat('brick'); b.inputs['Roughness'].default_value = .85
 nz = N(nt.nodes, 'ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 9; nz.inputs['Detail'].default_value = 7
@@ -70,6 +106,8 @@ for n_ in (nz, algae): nt.links.new(tcn.outputs['Object'], n_.inputs['Vector'])
 nt.links.new(nz.outputs['Fac'], cr.inputs['Fac']); nt.links.new(algae.outputs['Fac'], ar.inputs['Fac']); nt.links.new(cr.outputs['Color'], gm.inputs['Color1']); nt.links.new(ar.outputs['Color'], gm.inputs['Fac']); nt.links.new(gm.outputs['Color'], b.inputs['Base Color'])
 bp = N(nt.nodes, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = .6; bp.inputs['Distance'].default_value = .03; nt.links.new(nz.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
 caustic(nt, b, .5)
+_ph = ph_material('brick', 2.2, 1.0, 'ph_brick')
+if _ph: mb, nt, b = _ph; caustic(nt, b, .5)
 def brick(loc, rot, size):
     bpy.ops.mesh.primitive_cube_add(location=loc, rotation=rot); o = bpy.context.object; o.scale = size; o.data.materials.append(mb)
     bv = o.modifiers.new('b', 'BEVEL'); bv.width = .012; bv.segments = 2

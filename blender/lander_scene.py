@@ -21,6 +21,39 @@ try:  # use the GPU when there is one (Kaggle T4)
 except Exception as e: print('GPU setup skipped', e)
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 sc.render.resolution_x, sc.render.resolution_y = W, H; sc.render.fps = 24; sc.frame_start, sc.frame_end = 1, 240
+# ---- Poly Haven (CC0 = public domain, free for any use) real photo-scanned PBR textures, downloaded at render time. Falls back to the procedural material if offline.
+def ph_material(category, tile=.6, desat=1.0, name='ph', want=('2k', '1k')):
+    try:
+        import urllib.request, json
+        def get(u): return json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'pdftoolsindia-render'}), timeout=25))
+        lst = get('https://api.polyhaven.com/assets?t=textures&c=' + category)
+        aid = max(lst, key=lambda k: lst[k].get('download_count', 0)); fl = get('https://api.polyhaven.com/files/' + aid)
+        os.makedirs('/tmp/ph', exist_ok=True)
+        def img(mapname, cs):
+            for res in want:
+                try:
+                    u = fl[mapname][res]['jpg']['url']; p = f'/tmp/ph/{aid}_{mapname}.jpg'
+                    if not os.path.exists(p): urllib.request.urlretrieve(u, p)
+                    im = bpy.data.images.load(p); im.colorspace_settings.name = cs; return im
+                except Exception: continue
+            return None
+        dif, rou, nor = img('Diffuse', 'sRGB'), img('Rough', 'Non-Color'), img('nor_gl', 'Non-Color')
+        if dif is None: return None
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+        tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (tile, tile, tile); nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        def tex(im):
+            t = nt.nodes.new('ShaderNodeTexImage'); t.image = im; t.projection = 'BOX'; t.projection_blend = .25; t.interpolation = 'Smart'; nt.links.new(mp.outputs['Vector'], t.inputs['Vector']); return t
+        td = tex(dif); out = td.outputs['Color']
+        if desat != 1.0:
+            hs = nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = desat; nt.links.new(out, hs.inputs['Color']); out = hs.outputs['Color']
+        nt.links.new(out, b.inputs['Base Color'])
+        if rou is not None: nt.links.new(tex(rou).outputs['Color'], b.inputs['Roughness'])
+        if nor is not None:
+            nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tex(nor).outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
+        print('Poly Haven texture used:', aid, '(CC0)'); return m, nt, b
+    except Exception as e:
+        print('Poly Haven texture skipped (using procedural):', str(e)[:90]); return None
+
 def mat(name, col, rough=.6, metal=0, emit=0):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
@@ -46,7 +79,8 @@ def regolith(name, base):
     bump = n.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = .35; bump.inputs['Distance'].default_value = .05
     n.links.new(tcn.outputs['Object'], big.inputs['Vector']); n.links.new(tcn.outputs['Object'], fine.inputs['Vector']); n.links.new(big.outputs['Fac'], ramp.inputs['Fac']); n.links.new(ramp.outputs['Color'], b.inputs['Base Color']); n.links.new(fine.outputs['Fac'], bump.inputs['Height']); n.links.new(bump.outputs['Normal'], b.inputs['Normal'])
     return m
-g.data.materials.append(regolith('moon', (.36, .34, .31))); bpy.ops.object.shade_smooth()
+_ph = ph_material('terrain', .35, .05, 'ph_moon') or ph_material('rock', .35, .05, 'ph_moon')
+g.data.materials.append(_ph[0] if _ph else regolith('moon', (.36, .34, .31))); bpy.ops.object.shade_smooth()
 # ---- lander ----
 bpy.ops.object.empty_add(location=(0, 0, 40)); L = bpy.context.object; L.name = 'lander'
 gold = mat('gold', (.85, .62, .15), .3, .9); _n = gold.node_tree; _nz = _n.nodes.new('ShaderNodeTexNoise'); _nz.inputs['Scale'].default_value = 14; _nz.inputs['Detail'].default_value = 6; _bp = _n.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = .5; _bp.inputs['Distance'].default_value = .03
