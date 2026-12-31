@@ -1,4 +1,4 @@
-# Runs INSIDE Kaggle (GPU notebook, internet on). The workflow replaces __SCENE__ / __RES__ / __SAMPLES__ before pushing.
+# Runs INSIDE Kaggle (GPU notebook, internet on). The workflow fills in the scene, resolution and samples before pushing.
 import subprocess, sys, os, shutil, glob
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'bpy'], check=True)
 SCENE = r'''__SCENE__'''
