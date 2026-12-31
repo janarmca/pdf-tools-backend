@@ -73,6 +73,29 @@ export const TNSTORIES = {
     sources: 'ஆதாரம்: PIB (2025), Wikipedia, Deccan Herald',
     captionEn: 'The true story of the Pamban Bridge, Tamil Nadu — a sea bridge from 1914 and the new 2025 vertical-lift bridge.',
   },
+  chandrayaan: {
+    title: 'நிலவுக்கு வழி காட்டிய ரெண்டு தமிழ்ப் பள்ளி மாணவர்கள்',
+    scene: 'chandrayaan', tags: ['Chandrayaan', 'ISRO', 'Annadurai', 'Veeramuthuvel', 'TamilNadu'],
+    beats: [
+      { say: 'ரெண்டு தமிழ்ப் பசங்க, ரெண்டு சாதாரணப் பள்ளி, ஒரே நிலா! இவங்க கதை தெரியுமா?', sub: 'நிலவுக்கு வழி காட்டிய\nரெண்டு தமிழர்கள்' },
+      { say: 'மயில்சாமி அண்ணாதுரை, கோத்தவாடி கிராமம். அப்பா ஆரம்பப் பள்ளி ஆசிரியர். படிப்பு முழுக்க தமிழ் வழிதான்.', sub: 'அண்ணாதுரை\nதமிழ் வழிக் கல்வி' },
+      { say: 'இவர்தான் இந்தியாவோட முதல் நிலவுப் பயணம், சந்திரயான் ஒண்ணோட இயக்குநர்.', sub: 'சந்திரயான்-1\nமுதல் நிலவுப் பயணம்' },
+      { say: 'இரண்டாயிரத்து பத்தொன்பதுல, சந்திரயான் இரண்டோட லேண்டர் மென்பொருள் கோளாறால விழுந்து நொறுங்குச்சு. ஆனா இந்தியா விடல.', sub: '2019 · சந்திரயான்-2\nகடைசி நிமிடத்தில் தோல்வி' },
+      { say: 'அடுத்த முயற்சிக்குத் தலைவர் வீரமுத்துவேல். விழுப்புரம் ரயில்வே பள்ளி, அப்பா ரயில்வே பணியாளர். டிப்ளமோ படிச்சு, ஐஐடில பிஎச்டி வரை போனார்.', sub: 'வீரமுத்துவேல்\nடிப்ளமோ → IIT PhD' },
+      { say: 'இரண்டாயிரத்து இருபத்துமூணு ஆகஸ்ட் இருபத்துமூணு, விக்ரம் லேண்டர் நிலவோட தென் துருவப் பகுதிக்குப் பக்கத்துல இறங்கிச்சு. அங்க இறங்கின முதல் நாடு இந்தியா.', sub: '23 ஆகஸ்ட் 2023\nதென் துருவம் அருகே முதல் நாடு' },
+      { say: 'எந்தப் பள்ளின்னு முக்கியமில்ல, விடாம படிச்சா நிலவு வரை போகலாம். இந்த மாதிரி உண்மைக் கதைகள் வேணுமா? ஃபாலோ பண்ணுங்க!', sub: 'ஃபாலோ செய்யுங்கள்!' },
+    ],
+    facts: [
+      ['Annadurai born in Kothavadi (Pollachi area, Coimbatore district); primary school in a panchayat union school there; says all his education was in Tamil medium', 'Wikipedia "Mylswamy Annadurai"; The Quint and The Statesman interviews (his own words)'],
+      ['His father was a primary school teacher', 'The Better India'],
+      ['Annadurai was project director of Chandrayaan-1 (2004-2008), India\'s first Moon mission', 'Wikipedia "Mylswamy Annadurai"; DNA India'],
+      ['Chandrayaan-2 lander crashed in September 2019 because of a software glitch', 'CBS News (software glitch); Gulf News (September 2019)'],
+      ['Veeramuthuvel: Villupuram, studied at the Railway school, father a Southern Railway technician, diploma in mechanical engineering, PhD at IIT Madras; became Chandrayaan-3 project director after the Chandrayaan-2 failure', 'Wikipedia "P Veeramuthuvel"; The South First; DNA India; IIT Madras alumni page; Gulf News'],
+      ['Chandrayaan-3 landed on 23 August 2023, first spacecraft to land near the Moon\'s south polar region', 'Nature India; Engadget; CBS News; Live Science'],
+    ],
+    sources: 'ஆதாரம்: Wikipedia, Nature, CBS News, The South First',
+    captionEn: 'Two Tamil Nadu school kids, M. Annadurai (Chandrayaan-1) and P. Veeramuthuvel (Chandrayaan-3), and the Moon landing near the south pole on 23 Aug 2023.',
+  },
 };
 
 export function validateTnStories() {
