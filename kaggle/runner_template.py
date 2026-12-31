@@ -5,7 +5,14 @@ SCENE = r'''__SCENE__'''
 os.makedirs('/kaggle/working', exist_ok=True); os.chdir('/kaggle/working')
 open('lander_scene.py', 'w').write(SCENE)
 subprocess.run(['nvidia-smi', '-L'])
-subprocess.run([sys.executable, 'lander_scene.py', '--frames', '1-240', '--res', '__RES__', '--samples', '__SAMPLES__', '--out', 'frames'], check=True)
+# Kaggle gives two T4 GPUs: render half of the frames on each, in parallel (each process sees only its own GPU).
+import json
+RES, SAMP, TOTAL = '__RES__', '__SAMPLES__', 240
+ngpu = max(1, len([l for l in subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout.splitlines() if l.startswith('GPU')]))
+chunks = [(i * TOTAL // ngpu + 1, (i + 1) * TOTAL // ngpu) for i in range(ngpu)]
+procs = [subprocess.Popen([sys.executable, 'lander_scene.py', '--frames', f'{a}-{b}', '--res', RES, '--samples', SAMP, '--out', 'frames'], env={**os.environ, 'CUDA_VISIBLE_DEVICES': str(i)}) for i, (a, b) in enumerate(chunks)]
+codes = [p.wait() for p in procs]
+assert all(c == 0 for c in codes), f'render failed: {codes}'
 ff = shutil.which('ffmpeg')
 if not ff:
     subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'imageio-ffmpeg'], check=True)

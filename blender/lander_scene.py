@@ -7,7 +7,7 @@ a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else s
 f0, f1 = [int(x) for x in a.frames.split('-')]; W, H = [int(x) for x in a.res.split('x')]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = a.samples; sc.cycles.use_denoising = True
-sc.cycles.device = 'CPU'
+sc.cycles.device = 'CPU'; sc.render.use_persistent_data = True  # keep the scene between frames: much less rebuild time
 try:  # use the GPU when there is one (Kaggle T4)
     pr = bpy.context.preferences.addons['cycles'].preferences
     for t in ('OPTIX', 'CUDA'):
