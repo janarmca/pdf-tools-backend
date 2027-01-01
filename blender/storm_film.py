@@ -68,7 +68,7 @@ def kf(obj, path, frame, value, idx=-1):
 # ============== SKY (physical Nishita sky) ==============
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; wt = w.node_tree; wt.nodes.clear()
 sky = N(wt.nodes, 'ShaderNodeTexSky'); sky.sky_type = 'MULTIPLE_SCATTERING'; sky.sun_elevation = RADS({1: 3, 2: 5, 3: 6, 4: 3, 5: 4, 6: 6, 7: 7}[SH]); sky.sun_rotation = RADS(200); sky.air_density = 1.2
-bg = N(wt.nodes, 'ShaderNodeBackground'); bg.inputs['Strength'].default_value = {1: .45, 2: .3, 3: .12, 4: .07, 5: .1, 6: .4, 7: .6}[SH]
+bg = N(wt.nodes, 'ShaderNodeBackground'); bg.inputs['Strength'].default_value = {1: .45, 2: .2, 3: .12, 4: .07, 5: .1, 6: .4, 7: .6}[SH]
 wo = N(wt.nodes, 'ShaderNodeOutputWorld'); wt.links.new(sky.outputs['Color'], bg.inputs['Color']); wt.links.new(bg.outputs[0], wo.inputs['Surface'])
 # ============== CLOUD DECK (volume) ==============
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 90)); cl = bpy.context.object; cl.scale = (900, 900, 70)
@@ -81,7 +81,7 @@ pv = N(ct.nodes, 'ShaderNodeVolumePrincipled'); pv.inputs['Color'].default_value
 cout = ct.nodes['Material Output']
 ct.links.new(tcn.outputs['Object'], nz.inputs['Vector']); ct.links.new(nz.outputs['Fac'], ramp.inputs['Value']); ct.links.new(ramp.outputs['Result'], dens.inputs[0]); ct.links.new(dens.outputs[0], pv.inputs['Density']); ct.links.new(pv.outputs[0], cout.inputs['Volume'])
 # storm builds shot by shot: lower "From Min" = more cloud
-COVER = {1: (.62, .58), 2: (.58, .46), 3: (.44, .42), 4: (.42, .42), 5: (.42, .44), 6: (.46, .58), 7: (.6, .66)}[SH]
+COVER = {1: (.62, .58), 2: (.5, .42), 3: (.44, .42), 4: (.42, .42), 5: (.42, .44), 6: (.46, .58), 7: (.6, .66)}[SH]
 ramp.inputs['From Min'].default_value = COVER[0]; ramp.inputs['From Min'].keyframe_insert('default_value', frame=1); ramp.inputs['From Min'].default_value = COVER[1]; ramp.inputs['From Min'].keyframe_insert('default_value', frame=NF)
 cl.data.materials.append(cm)
 # ============== GROUND: wet paddy field with rows + puddles ==============
@@ -127,7 +127,7 @@ for i in range(6):
 for o in fronds:
     o.rotation_mode = 'XYZ'
 # ============== STONE HOUSE with warm window ==============
-HX, HY = (-9, 26) if SH == 5 else (-14, 30)
+HX, HY = (-9, 26) if SH == 5 else ((-40, 70) if SH == 6 else (-14, 30))
 ms, st_, sb = newmat('stone'); sb.inputs['Roughness'].default_value = .9
 sn = N(st_.nodes, 'ShaderNodeTexNoise'); sn.inputs['Scale'].default_value = 8; sn.inputs['Detail'].default_value = 8; sv = N(st_.nodes, 'ShaderNodeTexVoronoi'); sv.inputs['Scale'].default_value = 6; sv.feature = 'F1'
 sc_ = N(st_.nodes, 'ShaderNodeTexCoord'); st_.links.new(sc_.outputs['Object'], sn.inputs['Vector']); st_.links.new(sc_.outputs['Object'], sv.inputs['Vector']); scr = N(st_.nodes, 'ShaderNodeValToRGB'); scr.color_ramp.elements[0].color = (.18, .15, .12, 1); scr.color_ramp.elements[1].color = (.5, .45, .38, 1)
@@ -149,16 +149,17 @@ CX, CY = 2.6, 8.0
 bpy.ops.mesh.primitive_cylinder_add(radius=.07, depth=2.6, location=(CX, CY, 1.3)); post = bpy.context.object; post.data.materials.append(mb)
 bpy.ops.mesh.primitive_cylinder_add(radius=.62, depth=.1, location=(CX, CY - .08, 2.55), rotation=(math.pi / 2, 0, 0), vertices=48); face = bpy.context.object
 fm, fnt, fbs = newmat('clockface'); fbs.inputs['Base Color'].default_value = (.95, .93, .86, 1); fbs.inputs['Roughness'].default_value = .4; face.data.materials.append(fm)
-gld = bpy.data.materials.new('gold'); gld.use_nodes = True; gb_ = gld.node_tree.nodes['Principled BSDF']; gb_.inputs['Base Color'].default_value = (.9, .62, .15, 1); gb_.inputs['Metallic'].default_value = 1; gb_.inputs['Roughness'].default_value = .22
+gld = bpy.data.materials.new('gold'); gld.use_nodes = True; gb_ = gld.node_tree.nodes['Principled BSDF']; gb_.inputs['Base Color'].default_value = (.9, .62, .15, 1); gb_.inputs['Metallic'].default_value = 1; gb_.inputs['Roughness'].default_value = .22; gb_.inputs['Emission Color'].default_value = (.9, .6, .12, 1); gb_.inputs['Emission Strength'].default_value = .6
 bpy.ops.mesh.primitive_torus_add(location=(CX, CY - .12, 2.55), rotation=(math.pi / 2, 0, 0), major_radius=.63, minor_radius=.05); rim = bpy.context.object; rim.data.materials.append(gld)
 def hand(length, thick):
     bpy.ops.object.empty_add(location=(CX, CY - .16, 2.55)); piv = bpy.context.object
     bpy.ops.mesh.primitive_cube_add(location=(0, 0, length / 2 - .04)); h = bpy.context.object; h.scale = (thick, .012, length / 2); h.parent = piv; h.data.materials.append(mb); return piv
 hmin, hhr = hand(.52, .018), hand(.34, .03)
+ticks = []
 for k in range(12):
-    ang = k * math.pi / 6; bpy.ops.mesh.primitive_cube_add(location=(CX + .52 * math.sin(ang), CY - .15, 2.55 + .52 * math.cos(ang))); tk = bpy.context.object; tk.scale = (.012, .01, .05 if k % 3 == 0 else .03); tk.rotation_euler = (0, -ang, 0); tk.data.materials.append(mb)
+    ang = k * math.pi / 6; bpy.ops.mesh.primitive_cube_add(location=(CX + .52 * math.sin(ang), CY - .15, 2.55 + .52 * math.cos(ang))); tk = bpy.context.object; tk.scale = (.012, .01, .05 if k % 3 == 0 else .03); tk.rotation_euler = (0, -ang, 0); tk.data.materials.append(mb); ticks.append(tk)
 # ============== 3D END TEXT (shot 7) ==============
-bpy.ops.object.text_add(location=(0, 0, 0)); tx3 = bpy.context.object; tx3.data.body = 'pdftoolsindia.com'; tx3.data.align_x = 'CENTER'; tx3.data.extrude = .06; tx3.data.bevel_depth = .012; tx3.data.size = .36
+bpy.ops.object.text_add(location=(0, 0, 0)); tx3 = bpy.context.object; tx3.data.body = 'pdftoolsindia.com'; tx3.data.align_x = 'CENTER'; tx3.data.extrude = .06; tx3.data.bevel_depth = .012; tx3.data.size = .4
 tx3.location = (0, 12, 1.4); tx3.rotation_euler = (math.pi / 2, 0, 0); tx3.data.materials.append(gld)
 # numbers for the 30-count (shot 4)
 bpy.ops.object.text_add(location=(0, 0, 0)); num = bpy.context.object; num.data.body = '1'; num.data.align_x = 'CENTER'; num.data.extrude = .04; num.data.size = 1.2; num.rotation_euler = (math.pi / 2, 0, 0)
@@ -167,7 +168,7 @@ nm_, nnt, nb = newmat('num'); nb.inputs['Base Color'].default_value = (1, .75, .
 def show(o, v): o.hide_render = not v; o.hide_viewport = not v
 for o in (tx3,): show(o, SH == 7)
 show(num, SH == 4)
-for o in (post, face, rim, hmin, hhr): show(o, SH == 6)
+for o in [post, face, rim, hmin, hhr] + ticks: show(o, SH == 6)
 # ============== LIGHTNING ==============
 bm_, bnt, bbs = newmat('bolt'); [bnt.nodes.remove(n_) for n_ in list(bnt.nodes) if n_.type != 'OUTPUT_MATERIAL']
 em_ = N(bnt.nodes, 'ShaderNodeEmission'); em_.inputs['Color'].default_value = (.75, .85, 1, 1); em_.inputs['Strength'].default_value = 400; bnt.links.new(em_.outputs[0], bnt.nodes['Material Output'].inputs['Surface'])
@@ -251,7 +252,7 @@ elif SH == 6:  # the wait: clouds part, clock hand sweeps 30 minutes, drops thin
     hmin.rotation_euler = (0, 0, 0); hmin.keyframe_insert('rotation_euler', frame=1); hmin.rotation_euler = (0, -math.pi, 0); hmin.keyframe_insert('rotation_euler', frame=NF)
     hhr.rotation_euler = (0, 0, 0); hhr.keyframe_insert('rotation_euler', frame=1); hhr.rotation_euler = (0, -math.pi / 12, 0); hhr.keyframe_insert('rotation_euler', frame=NF)
 else:          # SH == 7: sun breaks through; gold 3D web address
-    cam_path([(1, (0, -2.5, 1.2)), (NF, (0, 6.8, 1.4))], [(1, (0, 12, 1.6)), (NF, (0, 12, 1.5))])
+    cam_path([(1, (0, -2.5, 1.2)), (NF, (0, 6.4, 1.4))], [(1, (0, 12, 1.6)), (NF, (0, 12, 1.5))])
     bpy.ops.object.light_add(type='SUN', rotation=(RADS(78), 0, RADS(160))); s7 = bpy.context.object; s7.data.energy = 4; s7.data.color = (1, .85, .6)
     # god rays: a thin haze volume
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 14, 6)); hz = bpy.context.object; hz.scale = (60, 60, 14); hm, hnt, _ = newmat('haze'); [hnt.nodes.remove(n_) for n_ in list(hnt.nodes) if n_.type != 'OUTPUT_MATERIAL']
