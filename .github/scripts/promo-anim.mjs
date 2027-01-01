@@ -177,7 +177,7 @@ export async function makeAnimVideo(plan, voice, fontFace, out = 'short.mp4') {
       const slow = Math.min(win / cd, 1.35); // slow the shot a little to fill the beat, then hold the last frame
       filter += `;[${ci}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,setpts=(PTS-STARTPTS)*${slow.toFixed(4)},fps=30,tpad=stop_mode=clone:stop_duration=${win.toFixed(3)},trim=duration=${win.toFixed(3)},setpts=PTS-STARTPTS[c${i}]`; parts.push(`[c${i}]`);
     });
-    filter += `;${parts.join('')}concat=n=${parts.length}:v=1:a=0[base];[base][0:v]overlay=0:0:format=auto,format=yuv420p[vo]`;
+    filter += `;${parts.join('')}concat=n=${parts.length}:v=1:a=0[cat];[cat]eq=contrast=1.07:saturation=1.06:gamma=0.97,curves=r='0/0 0.5/0.52 1/1':b='0/0.02 0.5/0.48 1/0.97',noise=alls=7:allf=t+u,vignette=PI/6[base];[base][0:v]overlay=0:0:format=auto,format=yuv420p[vo]`;
     vmap = '[vo]';
   }
   execFileSync('ffmpeg', [...args, '-filter_complex', filter, '-map', vmap, '-map', '[a]', '-t', String(dur), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-r', '30', '-g', '60', '-movflags', '+faststart', out], { stdio: 'inherit' });
