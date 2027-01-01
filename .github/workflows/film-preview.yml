@@ -1,0 +1,49 @@
+name: Film preview (build the film with voice, NO posting)
+
+# Builds the chosen 3D film from the saved shots (videos/shots/...) with Tamil voice, subtitles and the top-left watermark,
+# and only keeps the mp4 as a downloadable artifact. Nothing is posted to YouTube / Facebook / Instagram.
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: 'Which film'
+        type: choice
+        options: [lightning]
+        default: lightning
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg, fonts and the free Tamil voice
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
+          npm i --no-save --no-package-lock @fontsource/inter@5 playwright-core@1
+          python3 -m pip install --user --break-system-packages --quiet edge-tts gTTS
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build the film (DRY_RUN = not uploaded)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TNSTORY: ${{ inputs.film }}
+          DRY_RUN: '1'
+          PRIVACY: private
+        run: node .github/scripts/promo-youtube.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film
+          path: |
+            short.mp4
+            social-captions.txt
+          if-no-files-found: ignore
+          retention-days: 7
