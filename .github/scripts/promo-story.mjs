@@ -108,7 +108,7 @@ export const TNSTORIES = {
     scene: 'film', tags: ['LightningSafety', 'Damini', 'TamilNadu', 'SafetyTips'],
     film: { dir: 'videos/shots/lightning', shots: [1, 2, 3, 4, 5, 6, 7] }, // beat i shows shot i+1; the Reel is not built until every shot file exists
     beats: [
-      { say: 'இந்தியாவுல இயற்கைப் பேரிடர்களால் நடக்கற இறப்புகள்ல, மின்னல்தான் முதலிடம். தமிழ்நாட்லயும் பல வருஷங்கள்ல அறுபதுக்கும் மேல உயிர்கள் போயிருக்கு.', sub: 'இந்தியாவில் மின்னல்\nமுதல் உயிர்க்கொல்லி ⚡' },
+      { say: 'அந்தி நேரம். அப்பா, அம்மா, குட்டிப் பாப்பா — கைகோர்த்து வயல் வரப்புல வீட்டுக்கு நடந்து போறாங்க. ஆனா இந்தியாவுல இயற்கைப் பேரிடர்களால் நடக்கற இறப்புகள்ல, மின்னல்தான் முதலிடம். தமிழ்நாட்லயும் பல வருஷங்கள்ல அறுபதுக்கும் மேல உயிர்கள் போயிருக்கு.', sub: 'கைகோர்த்த குடும்பம்…\nமின்னல் முதல் உயிர்க்கொல்லி ⚡' },
       { say: 'மழை பெய்றதுக்கு முன்னாடியும் மின்னல் தாக்கலாம். இடி சத்தம் கேட்டுடுச்சுன்னா, மழை வரட்டும்னு காத்திருக்காதீங்க.', sub: 'இடி கேட்டால்\nஉடனே பாதுகாப்பு தேடுங்கள்' },
       { say: 'தனியா நிக்கிற உயரமான மரம், திறந்த வயல், தண்ணி இருக்கற இடங்கள்ல மின்னல் அதிகமா தாக்கும். அங்க நிக்காதீங்க.', sub: 'தனி மரம் · திறந்த வெளி · நீர்\nஆபத்து ⚠️' },
       { say: 'மின்னலைப் பார்த்ததும் எண்ண ஆரம்பிங்க. இடி சத்தம் முப்பது வினாடிக்குள்ள கேட்டா, உடனே உள்ள போங்க.', sub: 'மின்னல் → இடி: 30 வினாடிக்குள்\nஉடனே உள்ளே!' },
@@ -127,7 +127,7 @@ export const TNSTORIES = {
       ['Damini app (IITM Pune) sends GPS-based lightning alerts about 20–40 km ahead; the Reel does not claim it is in Tamil', 'IITM Pune / MoES'],
     ],
     sources: 'ஆதாரம்: NOAA/NWS, NCRB, IITM-Pune (Damini)',
-    captionEn: 'Lightning safety in Tamil: India\'s top natural-disaster killer, the 30-30 rule, safe shelter, and the Damini alert app. A 3D film by PDF Tools India.',
+    captionEn: 'Lightning safety in Tamil: India\'s top natural-disaster killer, the 30-30 rule, safe shelter, and the Damini alert app. A short film by PDF Tools India. The pictures are illustrations (AI-generated and 3D-rendered), not real footage or a real event.',
   },
 };
 
