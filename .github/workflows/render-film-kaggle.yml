@@ -1,0 +1,121 @@
+name: 3D film shots on Kaggle free GPU (manual, cached)
+
+# Renders the shots of a film (blender/storm_film.py) on Kaggle's free GPU and saves each shot into the repo as
+# videos/shots/<film>/s<N>_<res>_<samples>.mp4. A shot that already exists is NEVER rendered again (owner rule) unless "redo" lists it.
+# One-time setup by the owner: GitHub repo secret KAGGLE_API_TOKEN (Kaggle → Settings → API). NEVER a password.
+on:
+  workflow_dispatch:
+    inputs:
+      kaggle_user:
+        description: 'Your Kaggle username (the name in your profile link, not secret)'
+        required: true
+      film:
+        description: 'Which film'
+        type: choice
+        options: [lightning]
+        default: lightning
+      only:
+        description: 'Shots to render, e.g. 3 or 1,3,5 (empty = every shot that is not saved yet, 1-7)'
+        default: ''
+      redo:
+        description: 'Render again even if the shot already exists (tick only after changing the scene)'
+        type: boolean
+        default: false
+      res:
+        description: 'Resolution WxH'
+        default: '720x1280'
+      samples:
+        description: 'Cycles samples (higher = cleaner but slower)'
+        default: '64'
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Decide which shots are missing (cache)
+        id: plan
+        env:
+          ONLY: ${{ inputs.only }}
+          REDO: ${{ inputs.redo }}
+          RES: ${{ inputs.res }}
+          SAMPLES: ${{ inputs.samples }}
+          FILM: ${{ inputs.film }}
+        run: |
+          python3 - <<'PY'
+          import os
+          LEN = {1: 192, 2: 168, 3: 216, 4: 216, 5: 192, 6: 192, 7: 144}   # frames per shot (24 fps) — keep equal to SHOTS in blender/storm_film.py
+          want = [int(x) for x in os.environ['ONLY'].replace(' ', '').split(',') if x] or list(LEN)
+          todo = []
+          for n in want:
+              f = f"videos/shots/{os.environ['FILM']}/s{n}_{os.environ['RES']}_{os.environ['SAMPLES']}.mp4"
+              if os.path.exists(f) and os.environ['REDO'] != 'true': print('cached, skipped:', f)
+              else: todo.append(n)
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('shots=' + ','.join(f'{n}:{LEN[n]}' for n in todo) + '\n')
+          print('to render:', todo or 'nothing — every shot is already saved')
+          PY
+      - name: Install Kaggle CLI
+        if: steps.plan.outputs.shots != ''
+        run: pip install --quiet kaggle
+      - name: Build the kernel
+        if: steps.plan.outputs.shots != ''
+        env:
+          KUSER: ${{ inputs.kaggle_user }}
+          RES: ${{ inputs.res }}
+          SAMPLES: ${{ inputs.samples }}
+          SHOTS: ${{ steps.plan.outputs.shots }}
+        run: |
+          mkdir -p k
+          python3 - <<'PY'
+          import os, json
+          t = open('kaggle/runner_film.py').read()
+          t = t.replace('__SCENE__', open('blender/storm_film.py').read()).replace('__RES__', os.environ['RES']).replace('__SAMPLES__', os.environ['SAMPLES']).replace('__SHOTS__', os.environ['SHOTS'])
+          open('k/script.py', 'w').write(t)
+          json.dump({'id': os.environ['KUSER'] + '/pti-film-render', 'title': 'pti-film-render', 'code_file': 'script.py', 'language': 'python', 'kernel_type': 'script',
+                     'is_private': True, 'enable_gpu': True, 'enable_internet': True, 'dataset_sources': [], 'competition_sources': [], 'kernel_sources': []}, open('k/kernel-metadata.json', 'w'))
+          PY
+      - name: Push and wait for the Kaggle run
+        if: steps.plan.outputs.shots != ''
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KUSER: ${{ inputs.kaggle_user }}
+        run: |
+          kaggle kernels push -p k
+          ref="$KUSER/pti-film-render"
+          for i in $(seq 1 480); do
+            sleep 40
+            s=$(kaggle kernels status "$ref" 2>&1 | tail -1); echo "[$i] $s"
+            case "$s" in *COMPLETE*) break;; *ERROR*|*CANCEL*) kaggle kernels output "$ref" -p out || true; echo "Kaggle run failed"; exit 1;; esac
+          done
+          kaggle kernels output "$ref" -p out
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.plan.outputs.shots != ''
+        with:
+          name: film-shots
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Save the shots into the repo (cache)
+        if: steps.plan.outputs.shots != ''
+        env:
+          SHOTS: ${{ steps.plan.outputs.shots }}
+          RES: ${{ inputs.res }}
+          SAMPLES: ${{ inputs.samples }}
+          FILM: ${{ inputs.film }}
+        run: |
+          mkdir -p "videos/shots/$FILM"
+          for p in ${SHOTS//,/ }; do
+            n=${p%%:*}; test -f "out/shot$n.mp4" || { echo "shot $n missing in the Kaggle output"; exit 1; }
+            cp "out/shot$n.mp4" "videos/shots/$FILM/s${n}_${RES}_${SAMPLES}.mp4"
+          done
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add "videos/shots/$FILM"; git commit -m "3D film shots ($FILM): $SHOTS (Kaggle GPU render, cached — never re-rendered)"
+          git pull -q --rebase; git push

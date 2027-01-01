@@ -377,7 +377,7 @@ on:
           - 's-vitd — வைட்டமின் D எங்கிருந்து?'
           - 'st-pomodoro — 25 நிமிடம் படி, 5 நிமிடம் ஓய்வு'
       tn_story:
-        description: 'Tamil Nadu true-story Reels (about 1 minute) (4) — pick one, or leave (none)'
+        description: 'Tamil Nadu true-story Reels (about 1 minute) (5) — pick one, or leave (none)'
         type: choice
         default: '(none)'
         options:
@@ -386,6 +386,7 @@ on:
           - 'keezhadi — வைகைக் கரையில் புதைந்த பழங்கால நகரம் — கீழடி'
           - 'pamban — கடல் மேல ரயில்! பாம்பன் பாலம் கதை'
           - 'chandrayaan — நிலவுக்கு வழி காட்டிய ரெண்டு தமிழ்ப் பள்ளி மாணவர்கள்'
+          - 'lightning — இடி இடிக்கும்போது இதை மட்டும் செய்யுங்கள்'
       privacy:
         description: 'YouTube only: public (normal) or private (test). Facebook / Instagram posts are always public.'
         type: choice

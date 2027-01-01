@@ -2,6 +2,7 @@
 // Every claim must be in the story's `facts` list with its source — the owner's rule: only verified information is stated.
 // Used by promo-youtube.mjs when TNSTORY=<id> is given (workflow input "tnstory").
 import fs from 'node:fs';
+import path from 'node:path';
 import { PALETTES } from './promo-anim.mjs';
 
 export const TNSTORIES = {
@@ -100,6 +101,34 @@ export const TNSTORIES = {
     sources: 'ஆதாரம்: Wikipedia, Nature, CBS News, The South First',
     captionEn: 'Two Tamil Nadu school kids, M. Annadurai (Chandrayaan-1) and P. Veeramuthuvel (Chandrayaan-3), and the Moon landing near the south pole on 23 Aug 2023.',
   },
+  // ---- Cinematic 3D film (Blender shots rendered once on Kaggle and cached in videos/shots/lightning/, see blender/storm_film.py) ----
+  lightning: {
+    emoji: '⚡',
+    title: 'இடி இடிக்கும்போது இதை மட்டும் செய்யுங்கள்',
+    scene: 'film', tags: ['LightningSafety', 'Damini', 'TamilNadu', 'SafetyTips'],
+    film: { dir: 'videos/shots/lightning', shots: [1, 2, 3, 4, 5, 6, 7] }, // beat i shows shot i+1; the Reel is not built until every shot file exists
+    beats: [
+      { say: 'இந்தியாவுல இயற்கைப் பேரிடர்களால் நடக்கற இறப்புகள்ல, மின்னல்தான் முதலிடம். தமிழ்நாட்லயும் பல வருஷங்கள்ல அறுபதுக்கும் மேல உயிர்கள் போயிருக்கு.', sub: 'இந்தியாவில் மின்னல்\nமுதல் உயிர்க்கொல்லி ⚡' },
+      { say: 'மழை பெய்றதுக்கு முன்னாடியும் மின்னல் தாக்கலாம். இடி சத்தம் கேட்டுடுச்சுன்னா, மழை வரட்டும்னு காத்திருக்காதீங்க.', sub: 'இடி கேட்டால்\nஉடனே பாதுகாப்பு தேடுங்கள்' },
+      { say: 'தனியா நிக்கிற உயரமான மரம், திறந்த வயல், தண்ணி இருக்கற இடங்கள்ல மின்னல் அதிகமா தாக்கும். அங்க நிக்காதீங்க.', sub: 'தனி மரம் · திறந்த வெளி · நீர்\nஆபத்து ⚠️' },
+      { say: 'மின்னலைப் பார்த்ததும் எண்ண ஆரம்பிங்க. இடி சத்தம் முப்பது வினாடிக்குள்ள கேட்டா, உடனே உள்ள போங்க.', sub: 'மின்னல் → இடி: 30 வினாடிக்குள்\nஉடனே உள்ளே!' },
+      { say: 'பாதுகாப்பான இடம் மூடின கட்டடம், இல்லன்னா கண்ணாடி ஏத்தின மூடின வாகனம். ரப்பர் செருப்பும் டயரும் உங்களைக் காப்பாத்தாது.', sub: 'மூடிய கட்டடம் / வாகனம்\nரப்பர் செருப்பு காக்காது' },
+      { say: 'கடைசி இடிச் சத்தம் கேட்டு முப்பது நிமிஷம் காத்திருந்துதான் வெளிய வரணும். டாமினி செயலி முன்கூட்டியே எச்சரிக்கை தரும்.', sub: 'கடைசி இடிக்குப் பின் 30 நிமிடம்\nDamini செயலி', note: 'மின்னல் தாக்கியவரைத் தொடுவது பாதுகாப்பானது —\nஉடனே அவசர உதவிக்கு அழையுங்கள் (108 / 112)' },
+      { say: 'இது மாதிரி பயனுள்ள தகவல்களுக்கு, பி டி எஃப் டூல்ஸ் இந்தியா டாட் காம்.', sub: 'pdftoolsindia.com' },
+    ],
+    facts: [
+      ['Lightning is the largest cause of natural-disaster deaths in India (about 2,000–3,000 a year since 2002)', 'NCRB-based reporting; MoES / IITM Pune'],
+      ['Tamil Nadu recorded more than 60 lightning deaths in most years since 1995', 'NCRB data cited by a VIT professor (news reports)'],
+      ['Lightning can strike before the rain arrives, miles from the storm: "When thunder roars, go indoors"', 'NOAA / National Weather Service lightning safety'],
+      ['Isolated tall trees, open fields, hilltops and water are the most dangerous places during a thunderstorm', 'NOAA / NWS; NSSL'],
+      ['30-30 rule: if the flash-to-bang is 30 s or less go indoors; wait 30 minutes after the last thunder', 'NOAA / NWS; Ready.gov'],
+      ['Safe shelter is a fully enclosed building or a hard-top vehicle with windows closed; rubber-soled shoes and tyres do not protect', 'NOAA / NWS'],
+      ['Lightning victims carry no charge and are safe to touch; call emergency services (108 ambulance, 112 national emergency number)', 'NOAA / NWS; Government of India ERSS'],
+      ['Damini app (IITM Pune) sends GPS-based lightning alerts about 20–40 km ahead; the Reel does not claim it is in Tamil', 'IITM Pune / MoES'],
+    ],
+    sources: 'ஆதாரம்: NOAA/NWS, NCRB, IITM-Pune (Damini)',
+    captionEn: 'Lightning safety in Tamil: India\'s top natural-disaster killer, the 30-30 rule, safe shelter, and the Damini alert app. A 3D film by PDF Tools India.',
+  },
 };
 
 export function validateTnStories() {
@@ -122,6 +151,14 @@ export function buildTnStoryPlan(id, day = 0) {
   // picture mode: images/stories/<id>/1.jpg, 2.jpg … (made with any AI picture tool, placed in the repo). Without them the code-drawn scene is used.
   const images = []; for (let i = 1; i <= 12; i++) { const f = `images/stories/${id}/${i}.jpg`; if (fs.existsSync(f)) images.push(f); else break; }
   if (s.needsImages && !images.length) throw new Error(`Story "${id}" needs its pictures: add images/stories/${id}/1.jpg … ${Math.max(...s.beatImg) + 1}.jpg to the repo first.`);
+  if (s.film) { // cinematic film: every beat is one cached 3D shot (rendered once on Kaggle); the page draws only the transparent overlay
+    const dir = process.env.FILM_SHOT_DIR || s.film.dir;
+    const files = s.film.shots.map((n) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => new RegExp(`^s${n}_.*\\.mp4$`).test(f)).sort().pop() : null));
+    const miss = s.film.shots.filter((n, i) => !files[i]);
+    if (miss.length) throw new Error(`Film "${id}" needs its 3D shots first (missing: ${miss.join(', ')}). Run "3D film shots on Kaggle free GPU" and wait until it finishes.`);
+    const cfg = { story: 'film', scene: id, transparent: true, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }, i) => ({ sub, w, note: s.beats[i].note || '' })), sfx, sources: s.sources, film: { clips: files.map((f) => path.join(dir, f)) } };
+    return { cfg, lines: beats.map((b) => b.speak) };
+  }
   const clipFile = `videos/stories/${id}/landing.mp4`; const clips = s.clipBeat != null && fs.existsSync(clipFile) ? [{ file: clipFile, beat: s.clipBeat }] : [];
   const cfg = { story: 'tnstory', scene: id, palette, k: 1, nom, max: 100, beats: beats.map(({ sub, w }) => ({ sub, w })), sfx, sources: s.sources, ...(clips.length ? { clips } : {}), ...(images.length ? { images, beatImg: s.beatImg } : {}) };
   return { cfg, lines: beats.map((b) => b.speak) };

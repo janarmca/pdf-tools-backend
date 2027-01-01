@@ -111,7 +111,7 @@ async function loadPlaywright() {
 }
 const chromePath = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && p.startsWith('/') && fs.existsSync(p));
 export const pageHtml = (cfg, fontFace) => `<!doctype html><meta charset="utf-8"><style>${fontFace}
-*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#14182b;font-family:'Noto Sans Tamil','Inter','Noto Color Emoji',sans-serif;color:#fff}
+*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:${cfg.transparent ? 'transparent' : '#14182b'};font-family:'Noto Sans Tamil','Inter','Noto Color Emoji',sans-serif;color:#fff}
 #root{position:absolute;inset:0;overflow:hidden}.abs{position:absolute;left:0;top:0;transform-origin:50% 50%;will-change:transform}
 .title{width:1000px;left:40px;text-align:center;font-weight:800;font-size:96px;line-height:1.2;text-shadow:0 8px 0 rgba(0,0,0,.35)}
 .sub{width:960px;left:60px;text-align:center;font-weight:800;font-size:56px;line-height:1.3;color:#fff;text-shadow:0 0 6px #000,0 4px 0 #000,0 0 18px rgba(0,0,0,.8)}
@@ -121,7 +121,7 @@ export const pageHtml = (cfg, fontFace) => `<!doctype html><meta charset="utf-8"
 .pill{width:660px;text-align:center;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);border-radius:999px;padding:16px 34px;font-weight:800;font-size:44px;white-space:nowrap}
 .cta{background:#FFD54A;color:#14182b;font:900 76px/1 'Inter',sans-serif;border-radius:999px;padding:34px 56px;white-space:nowrap;box-shadow:0 12px 0 rgba(0,0,0,.3)}
 .conf{width:26px;height:44px;border-radius:5px}</style>
-<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js', kathai: 'kathai.js', tnstory: 'tnstory.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
+<div id="root"></div><script>window.CFG=${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script><script>${fs.readFileSync(path.join(HERE, 'anim', { tip: 'tip.js', news: 'news.js', info: 'info.js', kathai: 'kathai.js', tnstory: 'tnstory.js', film: 'film.js' }[cfg.story] || 'engine.js'), 'utf8')}</script>`;
 
 // Renders every frame (30 fps) to frames/ ; returns the number of frames.
 export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = null) {
@@ -137,7 +137,7 @@ export async function renderFrames(cfg, fontFace, dir = 'anim-frames', only = nu
     if (errs.length) throw new Error('animation page error: ' + errs[0]);
     const dur = await pg.evaluate(() => window.DUR); const n = Math.round(dur * 30);
     const list = only || Array.from({ length: n }, (_, i) => i);
-    for (const i of list) { await pg.evaluate((t) => window.render(t), i / 30); await pg.screenshot({ path: `${dir}/f${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 90 }); }
+    for (const i of list) { await pg.evaluate((t) => window.render(t), i / 30); await pg.screenshot(cfg.transparent ? { path: `${dir}/f${String(i).padStart(4, '0')}.png`, type: 'png', omitBackground: true } : { path: `${dir}/f${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 90 }); }
     if (errs.length) throw new Error('animation page error: ' + errs[0]);
     return n;
   } finally { await browser.close(); }
@@ -150,7 +150,8 @@ export async function makeAnimVideo(plan, voice, fontFace, out = 'short.mp4') {
   const k = stretch(voice ? audioSeconds(voice) : 0, plan.cfg.nom || NOM, plan.cfg.max || 30); plan.cfg.k = k;
   const n = await renderFrames(plan.cfg, fontFace); const dur = n / 30;
   makeSfx(plan.cfg.story, k, 'sfx.wav', dur, plan.cfg.sfx);
-  const args = ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'anim-frames/f%04d.jpg', '-i', 'sfx.wav'];
+  const film = plan.cfg.film;
+  const args = ['-y', '-loglevel', 'error', '-framerate', '30', '-i', film ? 'anim-frames/f%04d.png' : 'anim-frames/f%04d.jpg', '-i', 'sfx.wav'];
   let filter = '[1:a]volume=0.55[a]';
   if (voice) { args.push('-i', voice); filter = '[1:a]volume=0.45[s];[2:a]adelay=300|300,aresample=44100,volume=1.2[v];[s][v]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]'; }
   // Optional real video clip (e.g. a Blender 3D shot) shown in the picture panel during one beat: cfg.clips = [{ file, beat }]
@@ -164,6 +165,19 @@ export async function makeAnimVideo(plan, voice, fontFace, out = 'short.mp4') {
     args.push('-i', clip.file);
     const R = 44; // same rounded corners as the picture panel
     filter += `;[${ci}:v]scale=1000:-2,crop=1000:1000:0:'(ih-1000)*0.4',setpts=(PTS-STARTPTS)*${(win / cd).toFixed(4)}+${st.toFixed(3)}/TB,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(gt(abs(X-W/2),W/2-${R})*gt(abs(Y-H/2),H/2-${R})*gt(hypot(abs(X-W/2)-(W/2-${R}),abs(Y-H/2)-(H/2-${R})),${R}),0,255)'[cv];[0:v][cv]overlay=40:150:enable='between(t,${st.toFixed(3)},${en.toFixed(3)})':eof_action=pass[vo]`;
+    vmap = '[vo]';
+  }
+  if (film) { // base = the cached 3D shots, one per beat, fitted to the voice timing; the transparent overlay (subtitles, top-left watermark, end card) goes on top
+    const B = plan.cfg.beats, SUM = B.reduce((x, y) => x + y.w, 0), T = (plan.cfg.nom || NOM) * k, T0 = 0.4, T1 = T - 0.9;
+    let acc = 0; const wins = B.map((bb, i) => { const s0 = T0 + (acc / SUM) * (T1 - T0); acc += bb.w; const e0 = T0 + (acc / SUM) * (T1 - T0); return [i === 0 ? 0 : s0, i === B.length - 1 ? dur : e0]; });
+    const parts = [];
+    film.clips.forEach((f, i) => {
+      const ci = args.filter((x) => x === '-i').length; args.push('-i', f);
+      const win = Math.max(1, wins[i][1] - wins[i][0]); const cd = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', f]).toString()) || 8;
+      const slow = Math.min(win / cd, 1.35); // slow the shot a little to fill the beat, then hold the last frame
+      filter += `;[${ci}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,setpts=(PTS-STARTPTS)*${slow.toFixed(4)},fps=30,tpad=stop_mode=clone:stop_duration=${win.toFixed(3)},trim=duration=${win.toFixed(3)},setpts=PTS-STARTPTS[c${i}]`; parts.push(`[c${i}]`);
+    });
+    filter += `;${parts.join('')}concat=n=${parts.length}:v=1:a=0[base];[base][0:v]overlay=0:0:format=auto,format=yuv420p[vo]`;
     vmap = '[vo]';
   }
   execFileSync('ffmpeg', [...args, '-filter_complex', filter, '-map', vmap, '-map', '[a]', '-t', String(dur), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-r', '30', '-g', '60', '-movflags', '+faststart', out], { stdio: 'inherit' });
