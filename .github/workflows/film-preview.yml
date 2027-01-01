@@ -11,6 +11,9 @@ on:
         options: [lightning]
         default: lightning
 
+permissions:
+  contents: write
+
 jobs:
   preview:
     runs-on: ubuntu-24.04
@@ -47,3 +50,10 @@ jobs:
             social-captions.txt
           if-no-files-found: ignore
           retention-days: 7
+      - name: Save the preview into the repo (so it can be watched on a phone)
+        run: |
+          test -f short.mp4 || exit 1
+          mkdir -p videos/previews; cp short.mp4 "videos/previews/${{ inputs.film }}-preview.mp4"
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add videos/previews; git commit -m "Film preview: ${{ inputs.film }} (not posted)" || exit 0
+          git pull -q --rebase; git push
