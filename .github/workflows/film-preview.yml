@@ -56,4 +56,4 @@ jobs:
           mkdir -p videos/previews; cp short.mp4 "videos/previews/${{ inputs.film }}-preview.mp4"
           git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
           git add videos/previews; git commit -m "Film preview: ${{ inputs.film }} (not posted)" || exit 0
-          git pull -q --rebase; git push
+          git pull -q --rebase --autostash; git push
