@@ -71,6 +71,7 @@ jobs:
           RES: ${{ inputs.res }}
           SAMPLES: ${{ inputs.samples }}
           SHOTS: ${{ steps.plan.outputs.shots }}
+          RUNID: ${{ github.run_id }}
         run: |
           mkdir -p k
           python3 - <<'PY'
@@ -78,7 +79,7 @@ jobs:
           t = open('kaggle/runner_film.py').read()
           t = t.replace('__SCENE__', open('blender/storm_film.py').read()).replace('__RES__', os.environ['RES']).replace('__SAMPLES__', os.environ['SAMPLES']).replace('__SHOTS__', os.environ['SHOTS'])
           open('k/script.py', 'w').write(t)
-          json.dump({'id': os.environ['KUSER'] + '/pti-film-render', 'title': 'pti-film-render', 'code_file': 'script.py', 'language': 'python', 'kernel_type': 'script',
+          json.dump({'id': os.environ['KUSER'] + '/pti-film-' + os.environ['RUNID'], 'title': 'pti-film-' + os.environ['RUNID'], 'code_file': 'script.py', 'language': 'python', 'kernel_type': 'script',
                      'is_private': True, 'enable_gpu': True, 'enable_internet': True, 'dataset_sources': [], 'competition_sources': [], 'kernel_sources': []}, open('k/kernel-metadata.json', 'w'))
           PY
       - name: Push and wait for the Kaggle run
@@ -89,9 +90,9 @@ jobs:
         run: |
           # Kaggle turns the username into a slug: lower case, no underscores (dlafood_Products -> dlafoodproducts)
           slug=$(echo "$KUSER" | tr 'A-Z' 'a-z' | tr -d '_ .')
-          ref="$slug/pti-film-render"
-          # a 409 means this kernel already exists/is running from an earlier start: keep waiting for it instead of failing
-          kaggle kernels push -p k || echo "push did not start a new version (already exists or running) - following the existing run"
+          ref="$slug/pti-film-${{ github.run_id }}"
+          # every run gets its own kernel name (a reused name gave a 409 and would have returned an OLD render)
+          kaggle kernels push -p k
           bad=0
           for i in $(seq 1 480); do
             sleep 40
