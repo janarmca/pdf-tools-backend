@@ -231,7 +231,7 @@ const main = async () => {
   }
   // Facebook Page Reel + Instagram Reel (independent of each other and of YouTube; each is skipped until its secrets exist).
   // promo_settings.meta_reels = 'off' (owner's choice, 17 Dec 2026): YouTube only, nothing is posted to Facebook / Instagram.
-  const metaReels = (await setting('meta_reels')) !== 'off';
+  const metaReels = process.env.YT_ONLY ? false : (await setting('meta_reels')) !== 'off'; // YT_ONLY=1: never touch Facebook / Instagram (used by the private film upload)
   if (!metaReels) console.log('Facebook / Instagram Reels are switched off (promo_settings.meta_reels) — YouTube only');
   for (const [platform, fn, text] of metaReels ? [['facebook', postFacebookReel, hot + cap.facebook], ['instagram', postInstagramReel, hot + cap.instagram]] : []) {
     try {
