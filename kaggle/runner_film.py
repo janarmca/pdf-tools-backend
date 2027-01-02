@@ -17,7 +17,9 @@ for shot, total in SHOTS:
     procs = [subprocess.Popen([sys.executable, 'scene.py', '--shot', str(shot), '--frames', f'{a}-{b}', '--res', RES, '--samples', SAMP, '--out', out], env={**os.environ, 'CUDA_VISIBLE_DEVICES': str(i)}) for i, (a, b) in enumerate(chunks)]
     codes = [p.wait() for p in procs]
     assert all(c == 0 for c in codes), f'shot {shot} failed: {codes}'
-    subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '24', '-i', f'{out}/f%04d.png', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', f'shot{shot}.mp4'], check=True)
+    subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '24', '-i', f'{out}/f%04d.png', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', f'shot{shot}.mp4'], check=True)
+    if os.path.getsize(f'shot{shot}.mp4') > 22 * 1024 * 1024:   # Cloudflare Pages accepts files up to 25 MB: squeeze the shot so the site can still deploy
+        subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '24', '-i', f'{out}/f%04d.png', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '26', f'shot{shot}.mp4'], check=True)
     shutil.rmtree(out, ignore_errors=True); print('SHOT DONE', shot, flush=True)
 shutil.rmtree('__pycache__', ignore_errors=True)
 print('OUTPUT', glob.glob('*'))

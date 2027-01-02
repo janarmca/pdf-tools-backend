@@ -39,9 +39,10 @@ for (const [id, s] of Object.entries(TNSTORIES)) {
   const ov = fs.readFileSync(new URL('../.github/scripts/anim/film.js', import.meta.url), 'utf8');
   ok(/mk\('pdftoolsindia\.com', \{ left: '28px', top: '30px'/.test(ov) && /window\.render\s*=/.test(ov), 'film overlay has the small top-left watermark and render()');
   const blender = fs.readFileSync(new URL('../blender/storm_film.py', import.meta.url), 'utf8'); const wf = fs.readFileSync(new URL('../.github/workflows/render-film-kaggle.yml', import.meta.url), 'utf8');
-  const lenPy = JSON.stringify(Object.fromEntries([...blender.match(/SHOTS = \{([^}]*)\}/)[1].matchAll(/(\d+): (\d+)/g)].map((m) => [m[1], +m[2]])));
-  const lenYml = JSON.stringify(Object.fromEntries([...wf.match(/LEN = \{([^}]*)\}/)[1].matchAll(/(\d+): (\d+)/g)].map((m) => [m[1], +m[2]])));
-  ok(lenPy === lenYml, 'shot lengths in storm_film.py and the render workflow match');
+  const lenOf = (src) => Object.fromEntries([...src.match(/SHOTS = \{([^}]*)\}/)[1].matchAll(/(\d+): (\d+)/g)].map((m) => [m[1], +m[2]]));
+  ok(Object.keys(lenOf(blender)).length === 7, 'storm_film.py defines 7 shots');
+  const hyd = fs.readFileSync(new URL('../blender/hydraulic_film.py', import.meta.url), 'utf8'); ok(Object.keys(lenOf(hyd)).length === 10, 'hydraulic_film.py defines 10 shots');
+  ok(/re\.search\(r'SHOTS = /.test(wf) && /hydraulic_film\.py/.test(wf), 'render workflow reads the shot lengths from the scene file (lightning and hydraulic)');
   ok(/never rendered again|NEVER rendered again/.test(wf) && /cached, skipped/.test(wf), 'render workflow skips shots that already exist');
   delete process.env.FILM_SHOT_DIR;
 }
