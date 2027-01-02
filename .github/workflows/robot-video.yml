@@ -39,6 +39,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node .github/scripts/robot-video.mjs
+      - name: Save a copy in the repo (watch on a phone)
+        run: |
+          test -f robot.mp4 || exit 0
+          mkdir -p videos/previews robot; cp robot.mp4 videos/previews/robot-explainer.mp4; cp robot/obstacle-avoid.ino robot/obstacle-avoid.ino 2>/dev/null || true
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add videos/previews robot; git commit -m "Robot explainer video (private preview)" || exit 0
+          git pull -q --rebase --autostash; git push
       - name: Upload to YouTube as private
         if: inputs.upload
         env:
@@ -62,10 +69,3 @@ jobs:
             robot-description.txt
           if-no-files-found: ignore
           retention-days: 7
-      - name: Save a copy in the repo (watch on a phone)
-        run: |
-          test -f robot.mp4 || exit 0
-          mkdir -p videos/previews; cp robot.mp4 videos/previews/robot-explainer.mp4
-          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
-          git add videos/previews; git commit -m "Robot explainer video (private preview)" || exit 0
-          git pull -q --rebase --autostash; git push

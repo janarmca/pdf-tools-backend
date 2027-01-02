@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { CHAPTERS, CODE, PINS, buildConfig, renderFrames, DESCRIPTION } from '../.github/scripts/robot-video.mjs';
+import { CHAPTERS, CODE, PINS, buildConfig, renderFrames, DESCRIPTION, INO } from '../.github/scripts/robot-video.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS', m); };
 ok(CHAPTERS.length === 10, '10 chapters');
 const durs = CHAPTERS.map((c) => Math.max(12, c.say.length / 11 + 1.4)); const cfg = buildConfig(durs);
@@ -21,6 +21,8 @@ const anim = fs.readFileSync(new URL('../.github/scripts/anim/robot.js', import.
 ok(/x="16" y="29"[^>]*>pdftoolsindia\.com/.test(anim), 'small top-left watermark on every frame');
 ok(/விலை காட்டவில்லை/.test(anim) && !/₹/.test(anim), 'no prices shown');
 ok(/AI/.test(DESCRIPTION()) && /pdftoolsindia\.com/.test(DESCRIPTION()), 'description discloses the AI voice and links the site');
+ok(!/[<>]/.test(DESCRIPTION()) && DESCRIPTION().length < 4500, 'YouTube description has no < or > characters and is short enough');
+ok(INO().includes('void loop()') && INO().includes('pulseIn'), 'downloadable .ino contains the sketch');
 // every chapter renders (3 sample frames each)
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rv-')); const cwd = process.cwd(); process.chdir(dir);
 fs.cpSync(new URL('../fonts', import.meta.url), 'fonts', { recursive: true });

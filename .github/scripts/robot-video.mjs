@@ -92,14 +92,16 @@ export async function renderFrames(cfg, dir, times = null) { // times = list of 
   } finally { await browser.close(); }
 }
 const secs = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString().trim()) || 0;
+export const INO = () => `// Obstacle-avoiding robot car — Arduino Uno + L298N (or TB6612FNG) + HC-SR04.  Video: https://pdftoolsindia.com
+// Test first with the wheels lifted off the table. Wiring: see the video (pins are the constants below).
+${CODE.join('\n')}\n`;
 export const DESCRIPTION = () => `ஒரு சின்ன ரோபோவை (தடையைத் தவிர்க்கும் ரோபோ வண்டி) படிப்படியாக உருவாக்குவது எப்படி என்று இந்த வீடியோவில் பார்க்கலாம்: பாகங்கள், கம்பி இணைப்பு, நிரல், சோதனை, வீட்டில் பயன்படும் விதம்.
 
 பாகங்கள்: Arduino Uno, 2 கியர் மோட்டார் + சக்கரங்கள் + chassis, motor driver (L298N அல்லது TB6612FNG), HC-SR04 ultrasonic sensor, (விருப்பம்) SG90 servo, 4×AA battery holder, jumper wires, power bank.
 Pins: ${Object.entries(PINS).map(([k, v]) => k + '=D' + v).join(', ')}.
 உண்மை ஆதாரம்: HC-SR04 datasheet (2–400 செ.மீ, ≈15°, 5 V, ≈15 mA, 40 kHz); L298N ≈2 V இழப்பு, TB6612FNG ≈0.5 V (அறியப்பட்ட datasheet/ஒப்பீடுகள்).
 
-முழு Arduino code:
-${CODE.join('\n')}
+முழு Arduino code (நகலெடுத்துப் பயன்படுத்தலாம்): https://pdftoolsindia.com/robot/obstacle-avoid.ino
 
 ⚠ பாதுகாப்பு: மின்கலத்தை short செய்யாதீர்கள்; குழந்தைகள் பெரியவர் துணையுடன்; சோதனைக்கு முதலில் சக்கரங்களைத் தூக்கி வையுங்கள்.
 குரல் செயற்கையாக (AI) உருவாக்கப்பட்டது; படங்கள் அனைத்தும் code மூலம் வரைந்த விளக்கப்படங்கள்.
@@ -118,6 +120,7 @@ export async function main() {
   const list = []; voices.forEach((v, i) => { const out = `rv/a${i}.wav`; execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...(v ? ['-i', v] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono']), '-af', `adelay=400,apad=whole_dur=${durs[i].toFixed(3)}`, '-t', durs[i].toFixed(3), '-ar', '44100', '-ac', '1', out]); list.push(`file 'a${i}.wav'`); });
   fs.writeFileSync('rv/list.txt', list.join('\n')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'rv/list.txt', '-c', 'copy', 'rv/audio.wav']);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', 'rv/frames/f%05d.jpg', '-i', 'rv/audio.wav', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'robot.mp4'], { stdio: 'inherit' });
-  fs.writeFileSync('robot-description.txt', DESCRIPTION()); console.log('robot.mp4', secs('robot.mp4').toFixed(0), 's');
+  fs.writeFileSync('robot-description.txt', DESCRIPTION());
+  fs.mkdirSync('robot', { recursive: true }); fs.writeFileSync('robot/obstacle-avoid.ino', INO()); console.log('robot.mp4', secs('robot.mp4').toFixed(0), 's');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exit(1); });
