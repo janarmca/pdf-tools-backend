@@ -751,3 +751,8 @@ UPDATE_117f (31 Dec): both Blender scenes try real photo-scanned CC0 textures fr
 ## UPDATE_119 — Lightning film with the owner's Flow images; stylized-animation test
 - Shots 1,2,4,5,6 of `lightning` come from the owner's Google Flow images (`images/stories/lightning/`, clips `videos/shots/lightning/s<N>_flow.mp4`); file name sorting makes `_flow` beat the 3D render of the same shot. Shots 3 and 7 are 3D. Compositor adds a cinematic grade + grain. Uploaded once to YouTube as PRIVATE via `film-post-youtube-private.yml` (YT_ONLY=1 skips Facebook/Instagram); `film-preview.yml` builds without posting and saves `videos/previews/<film>-preview.mp4`.
 - `blender/brick_town_sample.py`: toy-brick style test (stylized animation is possible by code; photoreal people are not — those need Flow). Candidate look for "how a machine works / how a machine is built" explainers. Not wired into any workflow yet.
+
+## UPDATE_120 — Robot explainer video (long form, Tamil)
+- `.github/scripts/robot-video.mjs` (+ `anim/robot.js`, workflow `robot-video.yml`, test `tests/robot-video.test.mjs`, fact base `docs/robot-video-script.md`): 10 chapters, ≈5–6 min, 1280x720 24 fps, Gemini/edge Tamil voice per chapter (chapter length follows its voice), diagram animation drawn by code (no photos), top-left watermark, ends with the website name, full Arduino code in the description (pins are constants shared by the wiring animation and the code; test checks PWM pins/brackets).
+- Upload: `promo-youtube.mjs` has `UPLOAD_FILE` mode (YouTube only, PRIVACY=private); copy saved to `videos/previews/robot-explainer.mp4`.
+- Unverified: real Tamil voice pronunciation of the spelled-out English terms; the Arduino sketch was reviewed but not compiled/run on hardware; timing of the full render.

@@ -162,6 +162,12 @@ export const SHORT_TODAY_SQL = "select 1 from promo_posts where platform in ('yo
 const main = async () => {
   if ((await setting('enabled')) === 'off') return console.log('Promotion is switched off on the admin page.');
   const refresh = await setting('yt_refresh');
+  if (process.env.UPLOAD_FILE) { // upload a finished video (e.g. the long robot explainer) to YouTube only — never Facebook / Instagram
+    if (!refresh) throw new Error('YouTube is not connected (admin page → Connect YouTube)');
+    const cap = { title: process.env.VIDEO_TITLE || 'PDF Tools India', youtube: fs.readFileSync(process.env.VIDEO_DESC_FILE || 'description.txt', 'utf8'), youtubeTags: (process.env.VIDEO_TAGS || 'Robot,Arduino,Tamil,Science,STEM').split(',') };
+    const v = await upload(await accessToken(refresh), process.env.UPLOAD_FILE, { name: cap.title }, null, cap);
+    console.log('Uploaded https://youtube.com/watch?v=' + v.id, v.status?.privacyStatus); return;
+  }
   // Facebook/Instagram credentials: GitHub secrets if set, otherwise the ones saved by "Connect Facebook" on the admin page (D1) — so no manual token work is needed.
   const metaEnv = { META_TOKEN: process.env.META_TOKEN || await setting('fb_page_token'), FB_PAGE_ID: process.env.FB_PAGE_ID || await setting('fb_page_id'), IG_USER_ID: process.env.IG_USER_ID || await setting('ig_user_id') };
   const meta = metaConfigured(metaEnv);

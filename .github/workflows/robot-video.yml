@@ -1,0 +1,71 @@
+name: Robot explainer video (build, optional private YouTube upload)
+
+# Builds the long Tamil explainer "how to build a robot" (Tamil voice + code-drawn animation) and keeps it as a downloadable artifact.
+# With "upload" ticked it is also uploaded to YouTube as PRIVATE (nothing goes to Facebook / Instagram). Takes about 30-60 minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Also upload to YouTube as PRIVATE'
+        type: boolean
+        default: true
+
+concurrency:
+  group: promo-youtube
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg, fonts and the free Tamil voices
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
+          npm i --no-save --no-package-lock @fontsource/inter@5 playwright-core@1
+          python3 -m pip install --user --break-system-packages --quiet edge-tts gTTS
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build the video
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node .github/scripts/robot-video.mjs
+      - name: Upload to YouTube as private
+        if: inputs.upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          UPLOAD_FILE: robot.mp4
+          VIDEO_DESC_FILE: robot-description.txt
+          VIDEO_TITLE: ஒரு ரோபோவை நாமே உருவாக்குவது எப்படி? | Arduino Robot in Tamil
+          VIDEO_TAGS: Robot,Arduino,Tamil,Science,STEM,DIY,Students
+          PRIVACY: private
+          YT_ONLY: '1'
+        run: node .github/scripts/promo-youtube.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robot-video
+          path: |
+            robot.mp4
+            robot-description.txt
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Save a copy in the repo (watch on a phone)
+        run: |
+          test -f robot.mp4 || exit 0
+          mkdir -p videos/previews; cp robot.mp4 videos/previews/robot-explainer.mp4
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add videos/previews; git commit -m "Robot explainer video (private preview)" || exit 0
+          git pull -q --rebase --autostash; git push

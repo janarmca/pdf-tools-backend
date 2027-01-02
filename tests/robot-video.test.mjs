@@ -1,0 +1,30 @@
+// Robot explainer: facts, pins, subtitles, watermark, and every chapter renders without page errors.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { CHAPTERS, CODE, PINS, buildConfig, renderFrames, DESCRIPTION } from '../.github/scripts/robot-video.mjs';
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS', m); };
+ok(CHAPTERS.length === 10, '10 chapters');
+const durs = CHAPTERS.map((c) => Math.max(12, c.say.length / 11 + 1.4)); const cfg = buildConfig(durs);
+ok(cfg.total > 240 && cfg.total < 480, 'length 4–8 minutes (' + Math.round(cfg.total) + ' s estimated)');
+ok(cfg.chapters.every((c) => c.subs.length && c.subs.every((s) => s.text.length <= 70 && s.t1 > s.t0 && s.t1 <= c.dur)), 'subtitles short enough and inside their chapter');
+const code = CODE.join('\n');
+ok(new Set(Object.values(PINS)).size === Object.values(PINS).length, 'no pin used twice');
+ok([PINS.ENA, PINS.ENB].every((p) => [3, 5, 6, 9, 10, 11].includes(p)), 'speed pins are PWM pins of the Uno');
+ok(/pulseIn\(ECHO, HIGH, 30000\)/.test(code) && /0\.034 \/ 2/.test(code) && /distanceCm\(\) > 20/.test(code), 'code measures distance (0.034 cm/µs, there and back) and uses the 20 cm rule');
+ok(code.split('{').length === code.split('}').length && code.split('(').length === code.split(')').length, 'code brackets balance');
+const say = CHAPTERS.map((c) => c.say).join(' ');
+ok(/இரண்டு செண்டிமீட்டர்ல இருந்து நானூறு/.test(say) && /பதினைந்து டிகிரி/.test(say) && /முன்னூற்று நாற்பது/.test(say), 'HC-SR04 figures (2–400 cm, 15°, 340 m/s) are in the narration');
+ok(/பி டி எஃப் டூல்ஸ் இந்தியா டாட் காம்/.test(CHAPTERS.at(-1).say), 'ends with the website name');
+const anim = fs.readFileSync(new URL('../.github/scripts/anim/robot.js', import.meta.url), 'utf8');
+ok(/x="16" y="29"[^>]*>pdftoolsindia\.com/.test(anim), 'small top-left watermark on every frame');
+ok(/விலை காட்டவில்லை/.test(anim) && !/₹/.test(anim), 'no prices shown');
+ok(/AI/.test(DESCRIPTION()) && /pdftoolsindia\.com/.test(DESCRIPTION()), 'description discloses the AI voice and links the site');
+// every chapter renders (3 sample frames each)
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rv-')); const cwd = process.cwd(); process.chdir(dir);
+fs.cpSync(new URL('../fonts', import.meta.url), 'fonts', { recursive: true });
+let acc = 0; const times = []; cfg.chapters.forEach((c) => { times.push(acc + 1.5, acc + c.dur / 2, acc + c.dur - .6); acc += c.dur; });
+const cnt = await renderFrames(cfg, 'f', times); process.chdir(cwd);
+ok(cnt === 30 && fs.readdirSync(path.join(dir, 'f')).every((f) => fs.statSync(path.join(dir, 'f', f)).size > 15000), 'all 10 chapters render without page errors (30 sample frames, none blank)');
+console.log('ALL ROBOT-VIDEO TESTS PASS (' + n + ')');
